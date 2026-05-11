@@ -7,9 +7,17 @@ using CampusTrade.Application.Auth;
 using CampusTrade.Infrastructure;
 using CampusTrade.Infrastructure.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
@@ -39,17 +47,40 @@ builder
     });
 builder.Services.AddAuthorization();
 
+var corsSection = builder.Configuration.GetSection("Cors");
+var corsAllowAny = corsSection.GetValue<bool>("AllowAnyOrigin");
+var corsOrigins = corsSection.GetSection("AllowedOrigins").Get<string[]>() ?? [];
+var devLocal = new[] { "http://localhost:5173", "http://127.0.0.1:5173" };
 builder.Services.AddCors(o =>
 {
     o.AddPolicy(
         "frontend",
-        p => p.WithOrigins("http://localhost:5173", "http://127.0.0.1:5173").AllowAnyHeader().AllowAnyMethod());
+        p =>
+        {
+            if (corsAllowAny)
+            {
+                p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+                return;
+            }
+
+            var origins = builder.Environment.IsDevelopment()
+                ? corsOrigins.Union(devLocal, StringComparer.OrdinalIgnoreCase).ToArray()
+                : corsOrigins;
+            if (origins.Length == 0)
+            {
+                p.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+                return;
+            }
+
+            p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
+        });
 });
 
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 if (app.Environment.IsDevelopment())

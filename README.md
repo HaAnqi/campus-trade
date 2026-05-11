@@ -32,6 +32,10 @@ dotnet run
 | [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) | 开发与环境说明 |
 | [docs/DOC_HISTORY.md](./docs/DOC_HISTORY.md) | 文档/约定变更记录 |
 
+## 公网部署
+
+见 [docs/DEPLOY.md](./docs/DEPLOY.md)（Nginx 同域、CORS、环境变量与 `frontend/env.production.example`）。
+
 ## Gitee
 
 在项目根目录已可使用 Git 提交；将 `origin` 指向你的 Gitee 仓库后执行 `git push` 即可留痕（步骤见开发文档）。

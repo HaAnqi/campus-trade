@@ -2,6 +2,13 @@
 
 > 说明：本文件记录 **文档与工程约定** 的演进，便于验收时追溯「需求 — 实现 — 规范」的一致性。代码层面的功能迭代建议在 Gitee 提交说明中补充。
 
+## 2026-05-11（公网访问）
+
+- **CORS**：`appsettings` 增加 `Cors:AllowAnyOrigin` / `Cors:AllowedOrigins`；`appsettings.Production.json` 默认 `AllowAnyOrigin: true` 便于公网演示（正式环境建议改为白名单域名）。
+- **反向代理**：`UseForwardedHeaders` 支持 Nginx/Caddy 转发 `X-Forwarded-*`。
+- **监听**：开发配置 `http://0.0.0.0:5000`，便于局域网或云主机绑定。
+- **文档**：新增 `docs/DEPLOY.md`；前端 `env.production.example` 说明生产环境 `VITE_API_BASE_URL`。
+
 ## 2026-05-11（后端）
 
 - **新增** `backend/`：解决方案 `CampusTrade.sln`，项目 **Domain / Application / Infrastructure / Api**（当前 `net10.0`，与已安装 SDK 一致；PRD 所述 .NET 9 可通过改目标框架迁移）。

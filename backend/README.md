@@ -45,3 +45,8 @@ dotnet run
 | `admin/products/{id}/review` | 审核商品（需 Admin） |
 
 业务错误返回 JSON `{ "message": "..." }`；并发冲突返回 **409**。
+
+## 公网与 CORS
+
+- 生产环境默认见 `appsettings.Production.json`：`Cors:AllowAnyOrigin` 为 `true` 时任意网站均可跨域调用 API（适合作业演示）。正式对外建议改为 `false` 并配置 `Cors:AllowedOrigins`（前端完整 `https://域名`）。
+- 更稳妥做法：用 Nginx 同域托管前端并把 `/api` 反代到本服务，见仓库根目录 `docs/DEPLOY.md`。
