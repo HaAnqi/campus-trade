@@ -2,6 +2,10 @@
 
 > 说明：本文件记录 **文档与工程约定** 的演进，便于验收时追溯「需求 — 实现 — 规范」的一致性。代码层面的功能迭代建议在 Gitee 提交说明中补充。
 
+## 2026-05-11（Docker Compose 中文目录）
+
+- **docker-compose.yml** 增加顶层 `name: campus-trade`，避免在中文路径下出现 `project name must not be empty`。
+
 ## 2026-05-11（Docker 与分工说明）
 
 - **backend/Dockerfile**：多阶段构建发布 `CampusTrade.Api`。  

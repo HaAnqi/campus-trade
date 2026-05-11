@@ -130,6 +130,9 @@ server {
 docker compose up -d --build
 ```
 
+若提示 **`project name must not be empty`**，多为项目放在**中文路径**下导致；仓库已在 `docker-compose.yml` 顶部设置 `name: campus-trade`。仍报错时可手动指定：  
+`docker compose -p campus-trade up -d --build`
+
 - API：<http://localhost:5000>（Swagger：`/swagger`）  
 - 首次 SQL 容器初始化较慢，若 API 启动失败可执行：`docker compose restart api`  
 - **默认 SA 密码与 Jwt 密钥仅作演示**，上公网前务必修改 `docker-compose.yml` 中的环境变量或使用密钥管理。  
