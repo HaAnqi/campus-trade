@@ -2,6 +2,11 @@
 
 > 说明：本文件记录 **文档与工程约定** 的演进，便于验收时追溯「需求 — 实现 — 规范」的一致性。代码层面的功能迭代建议在 Gitee 提交说明中补充。
 
+## 2026-05-11（部署文档补充）
+
+- **DEPLOY.md**：新增「静态站 + .NET API」分离部署步骤（前端 `dist` 托管选项、后端托管选项、CORS 配置对照表）。
+- **前端**：`public/_redirects` 供 Netlify / Cloudflare Pages 等 SPA History 模式回退。
+
 ## 2026-05-11（公网访问）
 
 - **CORS**：`appsettings` 增加 `Cors:AllowAnyOrigin` / `Cors:AllowedOrigins`；`appsettings.Production.json` 默认 `AllowAnyOrigin: true` 便于公网演示（正式环境建议改为白名单域名）。

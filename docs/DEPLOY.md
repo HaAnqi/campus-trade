@@ -60,8 +60,66 @@ server {
 - 公网环境一般使用云厂商提供的 **SQL Server / PostgreSQL**（若改用 PG 需改 EF 提供程序与连接串）。  
 - 连接串通过环境变量或服务器上的 `appsettings.Production.json` 注入，**不要**把生产密码提交到 Git。
 
-## 无服务器 / PaaS
+## 「静态站 + .NET API」分离部署怎么搞
 
-也可将 API 部署到支持 .NET 的容器服务，将 `dist` 放到对象存储 + CDN；核心是：**公网 URL + HTTPS + CORS/同域二选一**。具体面板以各云文档为准。
+核心就两件事：**前端**只是一堆 HTML/JS/CSS（`npm run build` 后的 `dist`），可以放到任意**静态托管**；**后端**是 ASP.NET 程序，必须放在能跑 **.NET 运行时**（或容器）的环境里。两者用 **两个公网 URL** 访问时，要在后端 **CORS** 里允许前端的 `https://` 源（或暂时 `AllowAnyOrigin: true`）。
+
+### A. 你要准备什么
+
+1. **API 的公网地址**：例如 `https://api.你的域名.com`（或云平台给的默认域名）。  
+2. **前端的公网地址**：例如 `https://www.你的域名.com` 或 `https://xxx.pages.dev`。  
+3. **数据库**：云数据库或自建，连接串配进 API 的环境变量 / `appsettings.Production.json`（勿提交密钥到 Git）。
+
+### B. 前端（静态站）——通用步骤
+
+1. 在仓库 `frontend` 目录新建 **`.env.production`**（可参考根目录下的 `env.production.example`）：  
+   - API 与前端**不同域名**时必写完整地址，例如：  
+     `VITE_API_BASE_URL=https://api.你的域名.com/api`  
+   - 同时设置：`VITE_AUTH_MOCK=false`  
+2. 执行：  
+   `npm ci`（或 `npm install`）→ `npm run build`  
+3. 把生成的 **`frontend/dist` 整个目录**上传到静态托管（或交给 CI 自动上传）。
+
+**常见静态托管（任选其一）**
+
+| 类型 | 说明 |
+|------|------|
+| **云对象存储 + CDN** | 阿里云 OSS、腾讯云 COS、华为 OBS 等：开静态网站托管、绑自定义域名、开 HTTPS。适合国内访问。 |
+| **Netlify / Cloudflare Pages / Vercel** | 连接 Git 仓库自动构建，或只上传 `dist`。本仓库已在 `frontend/public/_redirects` 放了 SPA 回退规则（History 路由不会 404）。 |
+| **GitHub Pages** | 免费；若站点不在域名根路径，需在 `vite.config.ts` 设 `base: '/仓库名/'`，且 `VITE_API_BASE_URL` 仍指向完整 API URL。 |
+
+### C. 后端（.NET API）——常见做法
+
+| 方式 | 适合谁 | 怎么做（摘要） |
+|------|--------|----------------|
+| **一台云服务器（ECS/轻量）** | 最通用 | 安装 .NET 运行时或 SDK；`dotnet publish` 后 `dotnet xxx.dll --urls http://0.0.0.0:5000`；前面用 Nginx/Caddy 做 HTTPS 反代；用 **systemd** 保活。 |
+| **Docker 镜像** | 任意支持容器的云 | 自己写 `Dockerfile` 多阶段 publish，镜像推到仓库，在容器服务/ k8s 上跑；数据库用云 RDS。 |
+| **Azure App Service / 部分国外 PaaS** | 不想管服务器 | 选择 .NET 运行时，上传发布包或连 Git 自动构建；连接串配在面板「应用程序设置」里。 |
+| **Railway / Render 等** | 海外访问可接受 | 通常用 Docker 或自带 .NET buildpack；暴露端口、配环境变量即可。 |
+
+数据库在公网不要用 LocalDB；需 **SQL Server 云实例** 或把库装在 API 同一内网的服务器上。
+
+### D. 分离部署时 CORS 必做
+
+假设前端是 `https://app.example.com`，API 是 `https://api.example.com`：
+
+在 API 的 `appsettings.Production.json`（或环境变量）里设置：
+
+```json
+"Cors": {
+  "AllowAnyOrigin": false,
+  "AllowedOrigins": [ "https://app.example.com" ]
+}
+```
+
+若暂时不想配白名单、只作演示，可继续用 **`AllowAnyOrigin: true`**（见上文「快速演示」）。
+
+### E. 和「一台机 Nginx 同域」对比
+
+| | 同域 Nginx | 静态站 + API 分离 |
+|--|------------|-------------------|
+| CORS | 基本不用管 | 必须配置 `AllowedOrigins` 或 `AllowAnyOrigin` |
+| 证书 | 一个域名一套 | 两个子域各要证书（或通配符） |
+| 成本/运维 | 单机集中 | 静态 CDN 往往更省流量、API 可单独扩容 |
 
 更多日常开发说明见 [DEVELOPMENT.md](./DEVELOPMENT.md)。
