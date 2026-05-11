@@ -2,6 +2,13 @@
 
 > 说明：本文件记录 **文档与工程约定** 的演进，便于验收时追溯「需求 — 实现 — 规范」的一致性。代码层面的功能迭代建议在 Gitee 提交说明中补充。
 
+## 2026-05-11（Docker 与分工说明）
+
+- **backend/Dockerfile**：多阶段构建发布 `CampusTrade.Api`。  
+- **docker-compose.yml**：API + SQL Server 2022 容器，便于本机或服务器快速演示（默认口令仅作开发）。  
+- **docs/YOUR_PART.md**：说明 AI/仓库可交付范围与用户必须自行完成的账号、备案、密钥等步骤。  
+- **backend/.dockerignore**：减小构建上下文。
+
 ## 2026-05-11（部署文档补充）
 
 - **DEPLOY.md**：新增「静态站 + .NET API」分离部署步骤（前端 `dist` 托管选项、后端托管选项、CORS 配置对照表）。

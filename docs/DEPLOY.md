@@ -122,4 +122,19 @@ server {
 | 证书 | 一个域名一套 | 两个子域各要证书（或通配符） |
 | 成本/运维 | 单机集中 | 静态 CDN 往往更省流量、API 可单独扩容 |
 
+## 本机 / 服务器用 Docker 一键起 API + 数据库
+
+仓库根目录已提供 **`docker-compose.yml`**（API + SQL Server）。需已安装 [Docker](https://www.docker.com/products/docker-desktop/)：
+
+```bash
+docker compose up -d --build
+```
+
+- API：<http://localhost:5000>（Swagger：`/swagger`）  
+- 首次 SQL 容器初始化较慢，若 API 启动失败可执行：`docker compose restart api`  
+- **默认 SA 密码与 Jwt 密钥仅作演示**，上公网前务必修改 `docker-compose.yml` 中的环境变量或使用密钥管理。  
+- 前端仍需单独 `npm run build` 部署静态资源，开发联调可把 `VITE_API_BASE_URL` 指到 `http://localhost:5000/api`。
+
+谁能做什么、哪些必须你本人完成，见 [YOUR_PART.md](./YOUR_PART.md)。
+
 更多日常开发说明见 [DEVELOPMENT.md](./DEVELOPMENT.md)。

@@ -11,6 +11,7 @@
 | `docs/DEVELOPMENT.md` | 本开发说明 |
 | `docs/DOC_HISTORY.md` | 文档与约定变更记录 |
 | `docs/DEPLOY.md` | 公网部署（Nginx、CORS、生产环境变量） |
+| `docs/YOUR_PART.md` | 部署分工：仓库内已提供内容 vs 需你本人完成的步骤 |
 | `校园二手交易管理系统PRD.md` | 产品需求（权威业务说明） |
 
 ## 本地运行（前端）

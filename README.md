@@ -36,6 +36,9 @@ dotnet run
 
 见 [docs/DEPLOY.md](./docs/DEPLOY.md)（Nginx 同域、CORS、环境变量与 `frontend/env.production.example`）。
 
+**谁能做什么、你需要准备什么账号/域名**：见 [docs/YOUR_PART.md](./docs/YOUR_PART.md)。  
+本机一键起 API + 数据库（需安装 Docker）：在仓库根目录执行 `docker compose up -d --build`，API 默认 `http://localhost:5000`。
+
 ## Gitee
 
 在项目根目录已可使用 Git 提交；将 `origin` 指向你的 Gitee 仓库后执行 `git push` 即可留痕（步骤见开发文档）。
