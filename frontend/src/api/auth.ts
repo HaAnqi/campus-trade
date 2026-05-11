@@ -7,12 +7,27 @@ import type {
   ResetPasswordRequest,
 } from '@/types/auth'
 
+export type RegisterBody = {
+  username: string
+  password: string
+  studentId: string
+  email?: string
+}
+
 function useAuthMock(): boolean {
   return import.meta.env.VITE_AUTH_MOCK === 'true'
 }
 
 function delay(ms: number) {
   return new Promise((r) => setTimeout(r, ms))
+}
+
+export async function register(body: RegisterBody): Promise<void> {
+  if (useAuthMock()) {
+    await delay(400)
+    return
+  }
+  await http.post('/auth/register', body)
 }
 
 /** POST /api/auth/login：请求体为 { username, password } 或 { studentId, password } */

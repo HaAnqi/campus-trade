@@ -1,12 +1,13 @@
 # 校园二手交易管理系统 — 开发说明
 
-本文档与根目录《校园二手交易管理系统PRD.md》保持一致：技术栈为 **Vue 3 + Vite + Element Plus + Vue Router + Axios**（前端），后端规划为 **.NET 9 Web API**（尚未在本仓库实现）。
+本文档与根目录《校园二手交易管理系统PRD.md》保持一致：技术栈为 **Vue 3 + Vite + Element Plus**（前端）与 **ASP.NET Core Web API + EF Core + SQL Server**（后端）。PRD 原文为 .NET 9；当前仓库后端目标框架为 **net10.0**（与已安装的 SDK 对齐），见 `backend/README.md` 说明。
 
 ## 目录结构
 
 | 路径 | 说明 |
 |------|------|
-| `frontend/` | 用户端与管理台入口共用的 Vue 3 工程（管理端路由前缀 `/admin`） |
+| `frontend/` | Vue 3 前端（管理端路由前缀 `/admin`） |
+| `backend/` | 分层后端解决方案 `CampusTrade.sln` |
 | `docs/DEVELOPMENT.md` | 本开发说明 |
 | `docs/DOC_HISTORY.md` | 文档与约定变更记录 |
 | `校园二手交易管理系统PRD.md` | 产品需求（权威业务说明） |
@@ -21,22 +22,43 @@ npm run dev
 
 默认开发服务器由 Vite 输出（一般为 `http://localhost:5173`）。
 
-## 环境变量
+## 本地运行（后端）
 
-- `frontend/.env.development` 中配置 `VITE_API_BASE_URL`（默认 `/api`）。
-- `VITE_AUTH_MOCK`：为 `true` 时，登录与密码相关接口在浏览器内模拟成功（无后端也可演示）；对接真实 API 时请改为 `false`。
-- `frontend/vite.config.ts` 将 `/api` 代理到 `http://localhost:5000`，与 .NET 本地调试端口对齐后可直接联调（可按实际端口修改）。
+详见 [`backend/README.md`](../backend/README.md)。摘要：
 
-## 认证相关接口（约定，待后端实现）
+```bash
+cd backend
+dotnet ef database update --project src/CampusTrade.Infrastructure --startup-project src/CampusTrade.Api
+cd src/CampusTrade.Api
+dotnet run
+```
+
+- API：`http://localhost:5000`
+- Swagger（Development）：`/swagger`
+- 默认管理员：`admin` / `Admin123!`（首次种子写入）
+
+## 前后端联调
+
+1. 启动后端（端口 **5000**）。
+2. 在 `frontend/.env.development` 将 **`VITE_AUTH_MOCK=false`**，以便请求真实 `/api`。
+3. `frontend/vite.config.ts` 已将 `/api` 代理到 `http://localhost:5000`。
+
+## 环境变量（前端）
+
+- `VITE_API_BASE_URL`：默认 `/api`。
+- `VITE_AUTH_MOCK`：`true` 时在浏览器内模拟登录/密码流程；联调后端时请改为 `false`。
+
+## 认证相关接口（后端已实现）
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| POST | `/api/auth/login` | 请求体为 `{ username, password }` 或 `{ studentId, password }` |
-| POST | `/api/auth/forgot-password` | 请求体 `{ studentId, email }` |
-| POST | `/api/auth/reset-password` | 请求体 `{ token, newPassword }` |
-| POST | `/api/auth/change-password` | 需 Bearer，请求体 `{ currentPassword, newPassword }` |
+| POST | `/api/auth/register` | 注册（可选 `email`，用于找回密码） |
+| POST | `/api/auth/login` | `{ username, password }` 或 `{ studentId, password }`（二选一） |
+| POST | `/api/auth/forgot-password` | `{ studentId, email }`（开发环境 token 见服务端日志） |
+| POST | `/api/auth/reset-password` | `{ token, newPassword }` |
+| POST | `/api/auth/change-password` | Bearer，`{ currentPassword, newPassword }` |
 
-## 规范与一致性检查
+## 规范与一致性检查（前端）
 
 在 `frontend` 目录执行：
 
@@ -44,14 +66,13 @@ npm run dev
 npm run check
 ```
 
-包含：**ESLint**、**Prettier（检查）**、**vue-tsc 类型检查**。提交前建议通过，以保证代码风格与类型一致。
+包含：**ESLint**、**Prettier**、**vue-tsc**。
 
-## 与 PRD 的对应关系（前端阶段）
+## 与 PRD 的对应关系（当前进度）
 
-- **主色**：`#1890FF`（见 `frontend/src/styles/theme.css` 与 Element Plus 主色变量）。
-- **已搭好路由与占位页面**：首页、登录/注册、商品列表/详情、发布、个人中心、订单列表/详情、管理台控制台骨架。
-- **登录方式**：支持**用户名**或**学号** + 密码；提供**找回密码**（学号 + 绑定邮箱）、**重置密码**（邮件 token）、**个人中心修改密码**页面与 `src/api/auth.ts` 封装。
-- **待后端就绪后对接**：上述 Auth 接口实装、商品 CRUD、订单状态机、留言树、图片上传、热度排序等（见 PRD 第 3、4、6 章）。
+- **后端**：分层 + JWT；商品分页与热度公式；下单预扣库存与取消回退；`Product.RowVersion` 并发令牌；全局异常中间件；健康检查；种子分类与管理员。
+- **状态枚举**：库内为英文常量（如 `OnShelf`、`PendingConfirm`），与中文 PRD 的对应可在验收文档中列表说明。
+- **待扩展**：留言树、收藏、图片上传、公告/轮播、评价与纠纷等（见 PRD）。
 
 ## Gitee 留痕
 

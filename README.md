@@ -1,10 +1,12 @@
 # 校园二手交易管理系统
 
-基于《校园二手交易管理系统PRD.md》实现：**Vue 3 前端**（进行中）+ 规划中的 **.NET 9 Web API** 与 **SQL Server**。
+基于《校园二手交易管理系统PRD.md》实现：**Vue 3 前端** + **ASP.NET Core Web API（EF Core + SQL Server）** 后端。后端当前目标框架为 **net10.0**（见 `backend/README.md` 与 PRD 中 .NET 9 的对应说明）。
 
 ## 快速开始
 
 详见 [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md)。
+
+**前端：**
 
 ```bash
 cd frontend
@@ -12,11 +14,21 @@ npm install
 npm run dev
 ```
 
+**后端：**
+
+```bash
+cd backend
+dotnet ef database update --project src/CampusTrade.Infrastructure --startup-project src/CampusTrade.Api
+cd src/CampusTrade.Api
+dotnet run
+```
+
 ## 文档
 
 | 文档 | 内容 |
 |------|------|
 | [校园二手交易管理系统PRD.md](./校园二手交易管理系统PRD.md) | 产品需求 |
+| [backend/README.md](./backend/README.md) | 后端结构、迁移与默认账号 |
 | [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md) | 开发与环境说明 |
 | [docs/DOC_HISTORY.md](./docs/DOC_HISTORY.md) | 文档/约定变更记录 |
 

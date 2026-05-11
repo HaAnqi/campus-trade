@@ -2,6 +2,15 @@
 
 > 说明：本文件记录 **文档与工程约定** 的演进，便于验收时追溯「需求 — 实现 — 规范」的一致性。代码层面的功能迭代建议在 Gitee 提交说明中补充。
 
+## 2026-05-11（后端）
+
+- **新增** `backend/`：解决方案 `CampusTrade.sln`，项目 **Domain / Application / Infrastructure / Api**（当前 `net10.0`，与已安装 SDK 一致；PRD 所述 .NET 9 可通过改目标框架迁移）。
+- **实现** EF Core + SQL Server：`Users`、`Categories`、`Products`、`ProductImages`、`Orders`；`Product.RowVersion` 并发；`UnitOfWork` 将 `DbUpdateConcurrencyException` 转为 HTTP **409**。
+- **实现** JWT 认证、注册/登录（用户名或学号）、改密、找回/重置密码（开发环境 token 打日志）；角色 **Admin** 的管理接口（控制台统计、商品审核）。
+- **实现** 商品列表分页与 PRD 热度排序公式；详情浏览量 `ExecuteUpdate`；订单状态机（预扣库存、买家取消回退、卖家确认、买家完成）。
+- **迁移**：`InitialCreate` 位于 `Infrastructure/Data/Migrations`；首次部署需执行 `dotnet ef database update`（见 `backend/README.md`）。
+- **文档**：`backend/README.md`；更新本仓库 `docs/DEVELOPMENT.md` 与根 `.gitignore`（`bin/`、`obj/`）。
+
 ## 2026-05-11（续）
 
 - **登录**：支持用户名或学号两种登录方式；登录成功写入 `access_token` 与 `auth_user`（供个人中心展示）。

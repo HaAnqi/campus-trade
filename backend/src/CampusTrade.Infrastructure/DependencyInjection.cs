@@ -1,0 +1,28 @@
+using CampusTrade.Application.Abstractions;
+using CampusTrade.Infrastructure.Data;
+using CampusTrade.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CampusTrade.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var cs = configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("缺少连接字符串 ConnectionStrings:DefaultConnection");
+        services.AddDbContext<AppDbContext>(options =>
+            options.UseSqlServer(
+                cs,
+                sql => sql.MigrationsAssembly(typeof(AppDbContext).Assembly.GetName().Name!)));
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IAdminStatsRepository, AdminStatsRepository>();
+        return services;
+    }
+}

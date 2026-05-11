@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import * as authApi from '@/api/auth'
 
 const router = useRouter()
 
@@ -9,6 +10,7 @@ const form = ref({
   username: '',
   password: '',
   studentId: '',
+  email: '',
 })
 
 const loading = ref(false)
@@ -20,9 +22,16 @@ async function onSubmit() {
   }
   loading.value = true
   try {
-    // TODO: POST /api/auth/register
-    ElMessage.success('注册成功（占位，待接后端）')
+    await authApi.register({
+      username: form.value.username.trim(),
+      password: form.value.password,
+      studentId: form.value.studentId.trim(),
+      email: form.value.email.trim() || undefined,
+    })
+    ElMessage.success('注册成功，请登录')
     router.replace({ name: 'login' })
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : '注册失败')
   } finally {
     loading.value = false
   }
@@ -52,6 +61,14 @@ async function onSubmit() {
             type="password"
             show-password
             autocomplete="new-password"
+          />
+        </el-form-item>
+        <el-form-item label="邮箱（选填，用于找回密码）">
+          <el-input
+            v-model="form.email"
+            type="email"
+            placeholder="建议填写，与后端找回密码校验一致"
+            clearable
           />
         </el-form-item>
         <el-button type="primary" class="full" :loading="loading" native-type="submit"

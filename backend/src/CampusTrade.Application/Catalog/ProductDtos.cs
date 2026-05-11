@@ -1,0 +1,54 @@
+namespace CampusTrade.Application.Catalog;
+
+public class ProductListQuery
+{
+    public int? CategoryId { get; set; }
+    public string? Q { get; set; }
+    public string Sort { get; set; } = "hot";
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 12;
+}
+
+public class ProductListItemDto
+{
+    public int ProductId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? MainImageUrl { get; set; }
+    public int Views { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class PagedResult<T>
+{
+    public IReadOnlyList<T> Items { get; set; } = Array.Empty<T>();
+    public int Total { get; set; }
+}
+
+public class CreateProductRequest
+{
+    public int CategoryId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public int Quantity { get; set; } = 1;
+    public IReadOnlyList<string>? ImageUrls { get; set; }
+}
+
+public class ProductDetailDto
+{
+    public int ProductId { get; set; }
+    public int SellerId { get; set; }
+    public string SellerName { get; set; } = string.Empty;
+    public string SellerStudentId { get; set; } = string.Empty;
+    public int CategoryId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public int Quantity { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public int Views { get; set; }
+    public IReadOnlyList<string> ImageUrls { get; set; } = Array.Empty<string>();
+    public DateTime CreatedAt { get; set; }
+}

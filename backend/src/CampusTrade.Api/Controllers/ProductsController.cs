@@ -1,0 +1,51 @@
+using CampusTrade.Application.Catalog;
+using CampusTrade.Api.Auth;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CampusTrade.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class ProductsController(ProductService products) : ControllerBase
+{
+    [HttpGet]
+    [AllowAnonymous]
+    public async Task<IActionResult> List(
+        [FromQuery] int? categoryId,
+        [FromQuery] string? q,
+        [FromQuery] string sort = "hot",
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 12,
+        CancellationToken ct = default)
+    {
+        var result = await products.ListAsync(
+            new ProductListQuery
+            {
+                CategoryId = categoryId,
+                Q = q,
+                Sort = sort,
+                Page = page,
+                PageSize = pageSize,
+            },
+            ct);
+        return Ok(new { items = result.Items, total = result.Total });
+    }
+
+    [HttpGet("{id:int}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> Detail(int id, CancellationToken ct)
+    {
+        var dto = await products.GetDetailAsync(id, ct);
+        return dto == null ? NotFound(new { message = "商品不存在" }) : Ok(dto);
+    }
+
+    [HttpPost]
+    [Authorize]
+    public async Task<IActionResult> Create([FromBody] CreateProductRequest req, CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        var id = await products.CreateAsync(uid, req, ct);
+        return CreatedAtAction(nameof(Detail), new { id }, new { productId = id, status = "PendingReview" });
+    }
+}
