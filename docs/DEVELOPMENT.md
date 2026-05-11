@@ -7,7 +7,7 @@
 | 路径 | 说明 |
 |------|------|
 | `frontend/` | Vue 3 前端（管理端路由前缀 `/admin`） |
-| `backend/` | 分层后端解决方案 `CampusTrade.sln` |
+| `backend/` | 分层后端解决方案 `CampusTrade.sln`（显式使用 `-f sln` 生成，避免仅生成 `.slnx`） |
 | `docs/DEVELOPMENT.md` | 本开发说明 |
 | `docs/DOC_HISTORY.md` | 文档与约定变更记录 |
 | `校园二手交易管理系统PRD.md` | 产品需求（权威业务说明） |
