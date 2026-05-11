@@ -12,6 +12,13 @@ const sort = ref<'time' | 'price' | 'hot'>('hot')
 const q = computed(() => (route.query.q as string) || '')
 const categoryId = computed(() => (route.query.categoryId as string) || '')
 
+/** 前端演示数据，对接 GET /api/products 后删除 */
+const demoProducts = ref([
+  { productId: 1, title: '高等数学教材（示例）', price: 18.0, status: '已上架' as const },
+  { productId: 2, title: '蓝牙耳机（示例）', price: 89.0, status: '已上架' as const },
+  { productId: 3, title: '台灯（示例）', price: 25.0, status: '已上架' as const },
+])
+
 function applyFilters() {
   router.push({
     name: 'products',
@@ -45,13 +52,36 @@ function applyFilters() {
           v-model:current-page="page"
           v-model:page-size="pageSize"
           layout="total, prev, pager, next"
-          :total="0"
+          :total="demoProducts.length"
           @current-change="applyFilters"
         />
       </div>
     </el-card>
 
-    <el-empty description="商品列表待接 GET /api/products（分页、筛选、排序）" />
+    <el-alert
+      class="demo-tip"
+      type="info"
+      :closable="false"
+      show-icon
+      title="当前为前端示例卡片；联调后由接口返回分页数据并驱动排序/筛选。"
+    />
+
+    <el-row :gutter="16" class="grid">
+      <el-col v-for="p in demoProducts" :key="p.productId" :xs="24" :sm="12" :md="8" :lg="6">
+        <el-card
+          class="card"
+          shadow="hover"
+          @click="router.push({ name: 'product-detail', params: { id: String(p.productId) } })"
+        >
+          <div class="ph">{{ p.title.slice(0, 1) }}</div>
+          <div class="card-title">{{ p.title }}</div>
+          <div class="card-meta">
+            <span class="price">¥{{ p.price.toFixed(2) }}</span>
+            <el-tag size="small">{{ p.status }}</el-tag>
+          </div>
+        </el-card>
+      </el-col>
+    </el-row>
   </div>
 </template>
 
@@ -71,5 +101,50 @@ function applyFilters() {
 .label {
   font-size: 12px;
   color: #909399;
+}
+
+.demo-tip {
+  margin-bottom: 16px;
+}
+
+.grid {
+  margin-bottom: 24px;
+}
+
+.card {
+  margin-bottom: 16px;
+  cursor: pointer;
+}
+
+.ph {
+  height: 120px;
+  background: linear-gradient(135deg, #e6f4ff, #f5f5f5);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  color: #1890ff;
+  margin-bottom: 10px;
+}
+
+.card-title {
+  font-weight: 600;
+  margin-bottom: 8px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.price {
+  color: #f56c6c;
+  font-weight: 600;
 }
 </style>

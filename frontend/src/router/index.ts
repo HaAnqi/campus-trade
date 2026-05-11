@@ -28,9 +28,20 @@ const router = createRouter({
         },
         {
           path: 'profile',
-          name: 'profile',
           meta: { requiresAuth: true },
-          component: () => import('@/views/user/ProfileView.vue'),
+          component: () => import('@/views/user/ProfileShell.vue'),
+          children: [
+            {
+              path: '',
+              name: 'profile',
+              component: () => import('@/views/user/ProfileInfoView.vue'),
+            },
+            {
+              path: 'password',
+              name: 'profile-password',
+              component: () => import('@/views/user/ChangePasswordView.vue'),
+            },
+          ],
         },
         {
           path: 'orders',
@@ -52,6 +63,16 @@ const router = createRouter({
       path: '/register',
       name: 'register',
       component: () => import('@/views/auth/RegisterView.vue'),
+    },
+    {
+      path: '/forgot-password',
+      name: 'forgot-password',
+      component: () => import('@/views/auth/ForgotPasswordView.vue'),
+    },
+    {
+      path: '/reset-password',
+      name: 'reset-password',
+      component: () => import('@/views/auth/ResetPasswordView.vue'),
     },
     {
       path: '/admin',

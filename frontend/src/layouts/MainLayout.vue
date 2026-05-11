@@ -10,6 +10,7 @@ const authed = computed(() => !!localStorage.getItem('access_token'))
 
 function logout() {
   localStorage.removeItem('access_token')
+  localStorage.removeItem('auth_user')
   router.push({ name: 'login' })
 }
 

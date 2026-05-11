@@ -2,6 +2,16 @@
 
 > 说明：本文件记录 **文档与工程约定** 的演进，便于验收时追溯「需求 — 实现 — 规范」的一致性。代码层面的功能迭代建议在 Gitee 提交说明中补充。
 
+## 2026-05-11（续）
+
+- **登录**：支持用户名或学号两种登录方式；登录成功写入 `access_token` 与 `auth_user`（供个人中心展示）。
+- **找回 / 重置密码**：新增路由 `/forgot-password`、`/reset-password` 与对应页面；约定接口 `POST /api/auth/forgot-password`、`POST /api/auth/reset-password`。
+- **修改密码**：个人中心拆分为 `ProfileShell` + 子路由 `/profile`、`/profile/password`；约定 `POST /api/auth/change-password`。
+- **环境变量**：新增 `VITE_AUTH_MOCK` 便于无后端时演示认证流程。
+- **HTTP**：响应 `401` 时清除本地 Token 与用户信息。
+- **开发文档**：`docs/DEVELOPMENT.md` 补充认证接口表与 `VITE_AUTH_MOCK` 说明。
+- **商品列表**：`ProductListView` 增加可点击的示例商品卡片，便于联调前走通详情路由。
+
 ## 2026-05-11
 
 - **新增** `frontend/`：使用 Vite (`vue-ts` 模板) 初始化 Vue 3 工程。

@@ -17,6 +17,10 @@ http.interceptors.request.use((config) => {
 http.interceptors.response.use(
   (res) => res,
   (err) => {
+    if (axios.isAxiosError(err) && err.response?.status === 401) {
+      localStorage.removeItem('access_token')
+      localStorage.removeItem('auth_user')
+    }
     const msg = err.response?.data?.message ?? err.message ?? '请求失败'
     return Promise.reject(new Error(typeof msg === 'string' ? msg : JSON.stringify(msg)))
   },

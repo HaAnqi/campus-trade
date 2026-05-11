@@ -33,12 +33,18 @@ async function onSubmit() {
   <div class="wrap">
     <el-card class="card" shadow="hover">
       <h1 class="title">用户注册</h1>
+      <p class="sub">注册后除用户名登录外，也可使用<strong>学号 + 密码</strong>登录。</p>
       <el-form label-position="top" @submit.prevent="onSubmit">
         <el-form-item label="用户名">
           <el-input v-model="form.username" autocomplete="username" />
         </el-form-item>
         <el-form-item label="学号（唯一）">
-          <el-input v-model="form.studentId" autocomplete="off" />
+          <el-input
+            v-model="form.studentId"
+            placeholder="例如 3024209123"
+            maxlength="20"
+            autocomplete="off"
+          />
         </el-form-item>
         <el-form-item label="密码">
           <el-input
@@ -62,11 +68,12 @@ async function onSubmit() {
 
 <style scoped>
 .wrap {
-  min-height: calc(100vh - 56px - 48px);
+  min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 24px;
+  background: var(--ct-bg, #f5f5f5);
 }
 
 .card {
@@ -75,8 +82,16 @@ async function onSubmit() {
 }
 
 .title {
-  margin: 0 0 16px;
+  margin: 0 0 8px;
   font-size: 20px;
+  text-align: center;
+}
+
+.sub {
+  margin: 0 0 16px;
+  font-size: 12px;
+  color: #606266;
+  line-height: 1.6;
   text-align: center;
 }
 

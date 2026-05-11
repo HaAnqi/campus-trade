@@ -1,0 +1,42 @@
+/** 登录：用户名或学号二选一，与 PRD Users.StudentId 一致 */
+
+export type LoginByUsername = {
+  username: string
+  password: string
+}
+
+export type LoginByStudentId = {
+  studentId: string
+  password: string
+}
+
+export type LoginRequest = LoginByUsername | LoginByStudentId
+
+export type AuthUser = {
+  userId: number
+  username: string
+  studentId: string
+  role: string
+}
+
+export type LoginResponse = {
+  token: string
+  user: AuthUser
+}
+
+export type ForgotPasswordRequest = {
+  /** 学号（校园标识，PRD 必填且唯一） */
+  studentId: string
+  /** 与账号绑定的邮箱，用于接收重置链接或验证码 */
+  email: string
+}
+
+export type ResetPasswordRequest = {
+  token: string
+  newPassword: string
+}
+
+export type ChangePasswordRequest = {
+  currentPassword: string
+  newPassword: string
+}
