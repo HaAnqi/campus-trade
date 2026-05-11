@@ -1,0 +1,86 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import MainLayout from '@/layouts/MainLayout.vue'
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    {
+      path: '/',
+      component: MainLayout,
+      children: [
+        { path: '', name: 'home', component: () => import('@/views/HomeView.vue') },
+        {
+          path: 'products',
+          name: 'products',
+          component: () => import('@/views/product/ProductListView.vue'),
+        },
+        {
+          path: 'products/:id',
+          name: 'product-detail',
+          component: () => import('@/views/product/ProductDetailView.vue'),
+          props: true,
+        },
+        {
+          path: 'publish',
+          name: 'publish',
+          meta: { requiresAuth: true },
+          component: () => import('@/views/product/PublishProductView.vue'),
+        },
+        {
+          path: 'profile',
+          name: 'profile',
+          meta: { requiresAuth: true },
+          component: () => import('@/views/user/ProfileView.vue'),
+        },
+        {
+          path: 'orders',
+          name: 'orders',
+          meta: { requiresAuth: true },
+          component: () => import('@/views/order/OrdersView.vue'),
+        },
+        {
+          path: 'orders/:id',
+          name: 'order-detail',
+          meta: { requiresAuth: true },
+          component: () => import('@/views/order/OrderDetailView.vue'),
+          props: true,
+        },
+      ],
+    },
+    { path: '/login', name: 'login', component: () => import('@/views/auth/LoginView.vue') },
+    {
+      path: '/register',
+      name: 'register',
+      component: () => import('@/views/auth/RegisterView.vue'),
+    },
+    {
+      path: '/admin',
+      component: () => import('@/layouts/AdminLayout.vue'),
+      children: [
+        {
+          path: '',
+          name: 'admin-dashboard',
+          component: () => import('@/views/admin/AdminDashboardView.vue'),
+        },
+      ],
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: () => import('@/views/NotFoundView.vue'),
+    },
+  ],
+  scrollBehavior() {
+    return { top: 0 }
+  },
+})
+
+router.beforeEach((to) => {
+  const token = localStorage.getItem('access_token')
+  if (to.meta.requiresAuth && !token) {
+    return { name: 'login', query: { redirect: to.fullPath } }
+  }
+  return true
+})
+
+export default router
