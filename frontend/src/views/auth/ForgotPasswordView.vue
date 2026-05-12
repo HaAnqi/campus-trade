@@ -53,7 +53,7 @@ async function onSubmit() {
         <el-form-item label="学号">
           <el-input
             v-model="form.studentId"
-            placeholder="例如 3024209123"
+            placeholder="例如 2024000000"
             maxlength="20"
             clearable
           />
