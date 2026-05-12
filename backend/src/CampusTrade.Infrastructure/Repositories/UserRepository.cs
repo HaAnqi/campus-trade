@@ -22,5 +22,34 @@ public class UserRepository(AppDbContext db) : IUserRepository
     public Task<User?> GetByPasswordResetTokenAsync(string token, CancellationToken ct = default) =>
         db.Users.FirstOrDefaultAsync(x => x.PasswordResetToken == token, ct);
 
+    public async Task<IReadOnlyList<User>> ListAsync(string? role, bool? isActive, CancellationToken ct = default)
+    {
+        var query = db.Users.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(role))
+            query = query.Where(u => u.Role == role);
+        if (isActive.HasValue)
+            query = query.Where(u => u.IsActive == isActive.Value);
+        return await query.OrderByDescending(u => u.CreatedAt).ToListAsync(ct);
+    }
+
+    public async Task UpdateStatusAsync(int id, bool isActive, CancellationToken ct = default)
+    {
+        await db.Users
+            .Where(u => u.UserId == id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.IsActive, isActive)
+                .SetProperty(u => u.UpdatedAt, DateTime.UtcNow), ct);
+    }
+
+    public async Task DeleteAsync(int id, CancellationToken ct = default)
+    {
+        var user = await db.Users.FindAsync(id, ct);
+        if (user != null)
+        {
+            db.Users.Remove(user);
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
     public void Add(User user) => db.Users.Add(user);
 }

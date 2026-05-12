@@ -2,6 +2,27 @@
 
 > 说明：本文件记录 **文档与工程约定** 的演进，便于验收时追溯「需求 — 实现 — 规范」的一致性。代码层面的功能迭代建议在 Gitee 提交说明中补充。
 
+## 2026-05-11（完成核心功能开发）
+
+### 后端新增功能
+- **收藏功能**：新增 `Favorite` 实体、`IFavoriteRepository`、`FavoriteService`、`FavoritesController`；支持收藏/取消收藏、检查收藏状态、获取收藏列表。
+- **留言功能**：新增 `Comment` 实体（支持楼中楼回复）、`ICommentRepository`、`CommentService`、`CommentsController`；支持获取留言列表、发布留言、回复留言。
+- **公告管理**：新增 `Notice` 实体、`INoticeRepository`、`NoticeRepository`；支持公告的 CRUD 操作。
+- **轮播图管理**：新增 `Banner` 实体、`IBannerRepository`、`BannerRepository`；支持轮播图的 CRUD 操作。
+- **分类管理完善**：扩展 `ICategoryRepository` 支持完整 CRUD；新增 `AdminManagementController` 统一管理分类、公告、轮播图、用户。
+- **用户管理完善**：扩展 `IUserRepository` 支持用户列表查询、状态更新、删除操作。
+
+### 前端新增功能
+- **首页优化**：对接后端分类、热门商品、最新商品接口；添加商品卡片展示、骨架屏加载效果。
+- **商品详情页**：对接商品详情接口；实现图片轮播、收藏功能、留言区（含回复）。
+- **收藏列表**：个人中心支持查看收藏商品列表。
+- **管理员页面**：
+  - 控制台：统计数据展示、快捷操作入口
+  - 分类管理：分类的增删改查
+  - 用户管理：用户列表、状态切换、删除
+  - 公告管理：公告的增删改查、状态控制
+  - 轮播图管理：轮播图的增删改查、状态控制
+
 ## 2026-05-11（Docker Compose 中文目录）
 
 - **docker-compose.yml** 增加顶层 `name: campus-trade`，避免在中文路径下出现 `project name must not be empty`。

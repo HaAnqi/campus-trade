@@ -23,6 +23,10 @@ public static class DependencyInjection
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IAdminStatsRepository, AdminStatsRepository>();
+        services.AddScoped<IFavoriteRepository, FavoriteRepository>();
+        services.AddScoped<ICommentRepository, CommentRepository>();
+        services.AddScoped<INoticeRepository, NoticeRepository>();
+        services.AddScoped<IBannerRepository, BannerRepository>();
         return services;
     }
 }

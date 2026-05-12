@@ -83,6 +83,26 @@ const router = createRouter({
           name: 'admin-dashboard',
           component: () => import('@/views/admin/AdminDashboardView.vue'),
         },
+        {
+          path: 'categories',
+          name: 'admin-categories',
+          component: () => import('@/views/admin/AdminCategoryView.vue'),
+        },
+        {
+          path: 'users',
+          name: 'admin-users',
+          component: () => import('@/views/admin/AdminUserView.vue'),
+        },
+        {
+          path: 'notices',
+          name: 'admin-notices',
+          component: () => import('@/views/admin/AdminNoticeView.vue'),
+        },
+        {
+          path: 'banners',
+          name: 'admin-banners',
+          component: () => import('@/views/admin/AdminBannerView.vue'),
+        },
       ],
     },
     {
