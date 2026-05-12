@@ -124,18 +124,18 @@ onMounted(loadProduct)
           <el-card shadow="never" class="image-card">
             <div class="image-carousel">
               <img
-                v-if="product.imageUrls?.length"
-                :src="product.imageUrls[currentImageIndex]"
-                :alt="product.title"
+                v-if="product.images?.length"
+                :src="product.images[currentImageIndex]"
+                :alt="product.name"
                 class="main-image"
               />
               <div v-else class="image-placeholder">
                 <span>暂无图片</span>
               </div>
             </div>
-            <div v-if="product.imageUrls?.length > 1" class="image-thumbnails">
+            <div v-if="product.images?.length > 1" class="image-thumbnails">
               <img
-                v-for="(url, idx) in product.imageUrls"
+                v-for="(url, idx) in product.images"
                 :key="idx"
                 :src="url"
                 :class="['thumbnail', { active: currentImageIndex === idx }]"
@@ -146,17 +146,15 @@ onMounted(loadProduct)
         </el-col>
         <el-col :xs="24" :md="12">
           <el-card shadow="never" class="info-card">
-            <h2 class="title">{{ product.title }}</h2>
+            <h2 class="title">{{ product.name }}</h2>
             <div class="price">¥{{ product.price.toFixed(2) }}</div>
             <div class="meta">
-              <span>库存: {{ product.quantity }}件</span>
               <span>浏览: {{ product.views }}次</span>
             </div>
             <div class="seller-info">
               <div class="seller-label">卖家信息</div>
               <div class="seller-detail">
-                <span class="seller-name">{{ product.sellerName }}</span>
-                <span class="seller-id">{{ product.sellerStudentId }}</span>
+                <span class="seller-name">{{ product.userName }}</span>
               </div>
             </div>
             <div class="actions">
