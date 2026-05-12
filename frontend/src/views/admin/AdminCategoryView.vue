@@ -112,7 +112,7 @@ onMounted(loadCategories)
       </el-table>
     </el-card>
 
-    <el-dialog :title="editingItem ? '编辑分类' : '添加分类'" v-model="showModal">
+    <el-dialog v-model="showModal" :title="editingItem ? '编辑分类' : '添加分类'">
       <el-form :model="form" label-width="80px">
         <el-form-item label="名称" required>
           <el-input v-model="form.name" placeholder="请输入分类名称" />

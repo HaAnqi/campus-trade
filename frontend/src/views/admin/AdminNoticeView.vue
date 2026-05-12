@@ -127,7 +127,7 @@ onMounted(loadNotices)
       </el-table>
     </el-card>
 
-    <el-dialog :title="editingItem ? '编辑公告' : '添加公告'" v-model="showModal" width="600px">
+    <el-dialog v-model="showModal" :title="editingItem ? '编辑公告' : '添加公告'" width="600px">
       <el-form :model="form" label-width="80px">
         <el-form-item label="标题" required>
           <el-input v-model="form.title" placeholder="请输入公告标题" />

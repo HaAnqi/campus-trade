@@ -126,7 +126,7 @@ onMounted(loadBanners)
       </el-table>
     </el-card>
 
-    <el-dialog :title="editingItem ? '编辑轮播图' : '添加轮播图'" v-model="showModal" width="600px">
+    <el-dialog v-model="showModal" :title="editingItem ? '编辑轮播图' : '添加轮播图'" width="600px">
       <el-form :model="form" label-width="100px">
         <el-form-item label="图片URL" required>
           <el-input v-model="form.imageUrl" placeholder="请输入图片URL" />

@@ -10,7 +10,24 @@ const route = useRoute()
 const router = useRouter()
 const id = computed(() => Number(route.params.id))
 
-const product = ref<any>(null)
+interface Product {
+  id: number
+  name: string
+  description: string
+  price: number
+  originalPrice: number
+  images: string[]
+  categoryId: number
+  categoryName: string
+  userId: number
+  userName: string
+  userAvatar: string
+  status: number
+  createdAt: string
+  views: number
+}
+
+const product = ref<Product | null>(null)
 const currentImageIndex = ref(0)
 const isFavorited = ref(false)
 const comments = ref<CommentItem[]>([])
@@ -156,12 +173,12 @@ onMounted(loadProduct)
         </el-col>
       </el-row>
 
-      <el-card class="mt" shadow="never" v-if="product">
+      <el-card v-if="product" class="mt" shadow="never">
         <h3 class="sub">商品描述</h3>
         <div class="description">{{ product.description }}</div>
       </el-card>
 
-      <el-card class="mt" shadow="never" v-if="product">
+      <el-card v-if="product" class="mt" shadow="never">
         <h3 class="sub">留言区</h3>
         <div class="comment-input">
           <el-input
