@@ -16,11 +16,12 @@ public class User
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
-    /// <summary>一次性重置令牌（找回密码），明文仅存哈希或随机串由实现决定；此处存原始 token 的哈希更简单由后端生成 Guid。</summary>
     public string? PasswordResetToken { get; set; }
     public DateTime? PasswordResetExpires { get; set; }
 
     public ICollection<Product> Products { get; set; } = new List<Product>();
     public ICollection<Order> BuyerOrders { get; set; } = new List<Order>();
     public ICollection<Order> SellerOrders { get; set; } = new List<Order>();
+    public ICollection<Review> ReviewsGiven { get; set; } = new List<Review>();
+    public ICollection<Review> ReviewsReceived { get; set; } = new List<Review>();
 }

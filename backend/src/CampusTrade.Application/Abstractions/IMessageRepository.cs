@@ -1,0 +1,12 @@
+using CampusTrade.Domain.Entities;
+
+namespace CampusTrade.Application.Abstractions;
+
+public interface IMessageRepository
+{
+    Task SendMessageAsync(int senderId, int receiverId, string content, CancellationToken ct = default);
+    Task<List<Message>> GetConversationAsync(int userId, int otherUserId, CancellationToken ct = default);
+    Task<List<Message>> GetUnreadMessagesAsync(int userId, CancellationToken ct = default);
+    Task MarkAsReadAsync(int userId, int senderId, CancellationToken ct = default);
+    Task<List<(int UserId, string Username, string LastMessage, DateTime LastTime, int UnreadCount)>> GetConversationsAsync(int userId, CancellationToken ct = default);
+}

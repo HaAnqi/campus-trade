@@ -1,4 +1,5 @@
 using CampusTrade.Application.Orders;
+using CampusTrade.Application.Trade;
 using CampusTrade.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,7 +9,7 @@ namespace CampusTrade.Api.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class OrdersController(OrderService orders) : ControllerBase
+public class OrdersController(OrderService orders, ReviewService reviews) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? status, CancellationToken ct)
@@ -56,5 +57,22 @@ public class OrdersController(OrderService orders) : ControllerBase
         var uid = UserContext.GetUserId(User);
         await orders.BuyerCompleteAsync(uid, id, ct);
         return Ok(new { message = "交易已完成" });
+    }
+
+    [HttpPost("{id:int}/review")]
+    public async Task<IActionResult> Review(int id, [FromBody] CreateReviewRequest req, CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        req.OrderId = id;
+        var reviewId = await reviews.CreateAsync(uid, req, ct);
+        return Ok(new { reviewId, message = "评价成功" });
+    }
+
+    [HttpGet("my-reviews")]
+    public async Task<IActionResult> MyReviews(CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        var list = await reviews.GetByUserAsync(uid, ct);
+        return Ok(list);
     }
 }

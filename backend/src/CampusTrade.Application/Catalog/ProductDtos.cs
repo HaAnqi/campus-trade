@@ -7,6 +7,9 @@ public class ProductListQuery
     public string Sort { get; set; } = "hot";
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 12;
+    public decimal? MinPrice { get; set; }
+    public decimal? MaxPrice { get; set; }
+    public string? Condition { get; set; }
 }
 
 public class ProductListItemDto
@@ -15,6 +18,7 @@ public class ProductListItemDto
     public string Title { get; set; } = string.Empty;
     public decimal Price { get; set; }
     public string Status { get; set; } = string.Empty;
+    public string? Condition { get; set; }
     public string? MainImageUrl { get; set; }
     public int Views { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -33,6 +37,7 @@ public class CreateProductRequest
     public string Description { get; set; } = string.Empty;
     public decimal Price { get; set; }
     public int Quantity { get; set; } = 1;
+    public string? Condition { get; set; }
     public IReadOnlyList<string>? ImageUrls { get; set; }
 }
 
@@ -48,6 +53,7 @@ public class ProductDetailDto
     public decimal Price { get; set; }
     public int Quantity { get; set; }
     public string Status { get; set; } = string.Empty;
+    public string? Condition { get; set; }
     public int Views { get; set; }
     public IReadOnlyList<string> ImageUrls { get; set; } = Array.Empty<string>();
     public DateTime CreatedAt { get; set; }

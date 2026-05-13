@@ -25,11 +25,18 @@ public class ProductRepository(AppDbContext db) : IProductRepository
             var kw = query.Q.Trim();
             q = q.Where(p => p.Title.Contains(kw) || p.Description.Contains(kw));
         }
+        if (query.MinPrice.HasValue)
+            q = q.Where(p => p.Price >= query.MinPrice.Value);
+        if (query.MaxPrice.HasValue)
+            q = q.Where(p => p.Price <= query.MaxPrice.Value);
+        if (!string.IsNullOrWhiteSpace(query.Condition))
+            q = q.Where(p => p.Condition == query.Condition);
 
         var list = await q.ToListAsync(ct);
         IEnumerable<Product> sorted = query.Sort switch
         {
             "price" => list.OrderBy(p => p.Price),
+            "price_desc" => list.OrderByDescending(p => p.Price),
             "time" => list.OrderByDescending(p => p.CreatedAt),
             _ => list.OrderByDescending(p => HotScore.Compute(p)),
         };

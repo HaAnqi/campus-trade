@@ -5,19 +5,39 @@
 **/bin/
 **/obj/
 
+# .NET 发布输出
+**/publish/
+**/*.dll
+**/*.pdb
+**/*.runtimeconfig.json
+
 # 日志与环境
 *.log
 .env
 .env.*.local
+appsettings.Development.json
 
 # IDE
 .idea/
 .vscode/*
 !.vscode/extensions.json
+*.user
+*.suo
 
 # OS
 Thumbs.db
 Desktop.ini
+.DS_Store
 
 # TypeScript
 **/*.tsbuildinfo
+
+# 临时文件
+*.tmp
+*.bak
+*.swp
+*~
+
+# 云开发文件
+.codebuddy/
+functions/

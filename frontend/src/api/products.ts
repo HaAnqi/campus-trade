@@ -5,15 +5,23 @@ export interface ProductItem {
   title: string
   price: number
   status: string
+  condition?: string
   mainImageUrl?: string
   views: number
   createdAt: string
 }
 
-export async function getHotProducts(page = 1, pageSize = 6) {
-  const res = await http.get('/products', {
-    params: { sort: 'hot', page, pageSize },
-  })
+export async function getHotProducts(params: {
+  page?: number
+  pageSize?: number
+  sort?: string
+  q?: string
+  categoryId?: number
+  minPrice?: number
+  maxPrice?: number
+  condition?: string
+} = {}) {
+  const res = await http.get('/products', { params })
   return res.data as { items: ProductItem[]; total: number }
 }
 
@@ -47,6 +55,7 @@ export async function createProduct(data: {
   description: string
   price: number
   quantity: number
+  condition?: string
   imageUrls?: string[]
 }) {
   const res = await http.post('/products', data)

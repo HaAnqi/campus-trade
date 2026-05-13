@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
 
 const route = useRoute()
-const router = useRouter()
 
 const active = computed(() => route.name as string)
 </script>
@@ -18,11 +17,8 @@ const active = computed(() => route.name as string)
             <el-menu-item index="profile-password" :route="{ name: 'profile-password' }">
               修改密码
             </el-menu-item>
-            <el-menu-item index="my-products" @click="router.push({ name: 'products' })">
-              我的发布（占位跳转）
-            </el-menu-item>
-            <el-menu-item index="fav" @click="router.push({ name: 'products' })">
-              我的收藏（占位）
+            <el-menu-item index="profile-favorites" :route="{ name: 'profile-favorites' }">
+              我的收藏
             </el-menu-item>
           </el-menu>
         </el-card>

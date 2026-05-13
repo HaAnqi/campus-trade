@@ -1,53 +1,41 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { User, Lock } from '@element-plus/icons-vue'
 import * as authApi from '@/api/auth'
 
 const router = useRouter()
-const route = useRoute()
 
 type LoginMode = 'username' | 'studentId'
 
 const mode = ref<LoginMode>('username')
+const showPassword = ref(false)
+const loading = ref(false)
+
 const form = ref({
   username: '',
   studentId: '',
   password: '',
 })
 
-const loading = ref(false)
-
 async function onSubmit() {
-  const pwd = form.value.password
-  if (!pwd) {
-    ElMessage.warning('请输入密码')
+  if (!form.value.password || (!form.value.username && !form.value.studentId)) {
+    ElMessage.warning('请填写完整信息')
     return
   }
-  if (mode.value === 'username' && !form.value.username.trim()) {
-    ElMessage.warning('请输入用户名')
-    return
-  }
-  if (mode.value === 'studentId' && !form.value.studentId.trim()) {
-    ElMessage.warning('请输入学号')
-    return
-  }
-
+  
   loading.value = true
   try {
-    const body =
-      mode.value === 'username'
-        ? { username: form.value.username.trim(), password: pwd }
-        : { studentId: form.value.studentId.trim(), password: pwd }
-
-    const res = await authApi.login(body)
-    localStorage.setItem('access_token', res.token)
-    localStorage.setItem('auth_user', JSON.stringify(res.user))
+    const data = mode.value === 'username' 
+      ? { username: form.value.username, password: form.value.password }
+      : { studentId: form.value.studentId, password: form.value.password }
+    
+    await authApi.login(data)
     ElMessage.success('登录成功')
-    const redirect = (route.query.redirect as string) || '/'
-    router.replace(redirect)
-  } catch (e) {
-    ElMessage.error(e instanceof Error ? e.message : '登录失败')
+    router.push('/')
+  } catch (err: any) {
+    ElMessage.error(err.message || '登录失败')
   } finally {
     loading.value = false
   }
@@ -55,104 +43,269 @@ async function onSubmit() {
 </script>
 
 <template>
-  <div class="wrap">
-    <el-card class="card" shadow="hover">
-      <h1 class="title">用户登录</h1>
-      <el-radio-group v-model="mode" class="mode">
-        <el-radio-button value="username">用户名</el-radio-button>
-        <el-radio-button value="studentId">学号</el-radio-button>
-      </el-radio-group>
-      <el-form label-position="top" class="form" @submit.prevent="onSubmit">
-        <el-form-item v-if="mode === 'username'" label="用户名">
-          <el-input v-model="form.username" autocomplete="username" />
-        </el-form-item>
-        <el-form-item v-else label="学号">
-          <el-input
-            v-model="form.studentId"
-            placeholder="例如 2024000000"
-            maxlength="20"
-            clearable
-            autocomplete="username"
-          />
-        </el-form-item>
-        <el-form-item label="密码">
-          <el-input
-            v-model="form.password"
-            type="password"
-            show-password
-            autocomplete="current-password"
-          />
-        </el-form-item>
-        <div class="row-links">
-          <router-link :to="{ name: 'forgot-password' }">找回密码</router-link>
+  <div class="login-page">
+    <div class="login-container">
+      <div class="login-card">
+        <div class="card-header">
+          <div class="logo-wrapper">
+            <div class="logo-icon">
+              <User class="logo-user" />
+            </div>
+            <h1 class="logo-title">校园闲置交易</h1>
+            <p class="logo-subtitle">Campus Trade</p>
+          </div>
         </div>
-        <el-button type="primary" class="full" :loading="loading" native-type="submit"
-          >登录</el-button
-        >
-        <div class="extra">
-          还没有账号？
-          <router-link :to="{ name: 'register' }">去注册</router-link>
+
+        <div class="card-body">
+          <div class="mode-switch">
+            <el-radio-group v-model="mode" class="radio-group">
+              <el-radio-button label="username" value="username">用户名登录</el-radio-button>
+              <el-radio-button label="studentId" value="studentId">学号登录</el-radio-button>
+            </el-radio-group>
+          </div>
+
+          <form class="login-form" @submit.prevent="onSubmit">
+            <div class="form-group">
+              <div class="input-wrapper">
+                <User class="input-icon" />
+                <el-input
+                  v-model="form.username"
+                  v-if="mode === 'username'"
+                  placeholder="请输入用户名"
+                  class="form-input"
+                  autocomplete="username"
+                />
+                <el-input
+                  v-else
+                  v-model="form.studentId"
+                  placeholder="请输入学号"
+                  class="form-input"
+                  maxlength="20"
+                  autocomplete="username"
+                />
+                <div class="input-border-glow"></div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="input-wrapper">
+                <Lock class="input-icon" />
+                <el-input
+                  v-model="form.password"
+                  :type="showPassword ? 'text' : 'password'"
+                  placeholder="请输入密码"
+                  class="form-input"
+                  autocomplete="current-password"
+                  @click:append="showPassword = !showPassword"
+                />
+                <div class="input-border-glow"></div>
+              </div>
+            </div>
+
+            <div class="form-options">
+              <router-link :to="{ name: 'forgot-password' }" class="forgot-link">
+                忘记密码？
+              </router-link>
+            </div>
+
+            <el-button
+              type="primary"
+              class="login-btn"
+              :loading="loading"
+              @click="onSubmit"
+            >
+              登 录
+            </el-button>
+          </form>
         </div>
-        <p class="tip">登录后可在「个人中心 → 修改密码」更新密码。</p>
-      </el-form>
-    </el-card>
+
+        <div class="card-footer">
+          <span class="register-hint">
+            还没有账号？
+            <router-link to="/register" class="register-link">立即注册</router-link>
+          </span>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.wrap {
+.login-page {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
-  background: var(--ct-bg, #f5f5f5);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
-.card {
-  width: 400px;
-  max-width: 100%;
-}
-
-.title {
-  margin: 0 0 12px;
-  font-size: 20px;
-  text-align: center;
-}
-
-.mode {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 8px;
-}
-
-.form {
-  margin-top: 8px;
-}
-
-.row-links {
-  display: flex;
-  justify-content: flex-end;
-  margin: -4px 0 12px;
-  font-size: 13px;
-}
-
-.full {
+.login-container {
   width: 100%;
+  max-width: 420px;
+  padding: 20px;
 }
 
-.extra {
-  margin-top: 12px;
-  text-align: center;
-  font-size: 12px;
-  color: #909399;
+.login-card {
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 20px;
+  padding: 40px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  position: relative;
+  z-index: 10;
 }
 
-.tip {
-  margin: 12px 0 0;
-  font-size: 12px;
-  color: #909399;
+.card-header {
   text-align: center;
-  line-height: 1.5;
+  margin-bottom: 30px;
+}
+
+.logo-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.logo-icon {
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 15px;
+  box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4);
+}
+
+.logo-user {
+  font-size: 40px;
+  color: white;
+}
+
+.logo-title {
+  font-size: 28px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin: 0 0 5px 0;
+}
+
+.logo-subtitle {
+  font-size: 14px;
+  color: #999;
+  margin: 0;
+}
+
+.mode-switch {
+  margin-bottom: 25px;
+}
+
+.radio-group {
+  width: 100%;
+  background: #f5f7fa;
+  border-radius: 10px;
+  padding: 5px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.input-wrapper {
+  position: relative;
+}
+
+.input-icon {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #999;
+  font-size: 18px;
+}
+
+.form-input {
+  width: 100%;
+  padding: 15px 15px 15px 45px;
+  border: 2px solid #e8ecf0;
+  border-radius: 12px;
+  font-size: 15px;
+  transition: all 0.3s;
+  box-sizing: border-box;
+}
+
+.form-input:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.input-border-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(102, 126, 234, 0.2), rgba(118, 75, 162, 0.2));
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+.form-input:focus + .input-border-glow {
+  opacity: 1;
+}
+
+.form-options {
+  text-align: right;
+  margin-bottom: 25px;
+}
+
+.forgot-link {
+  color: #667eea;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.forgot-link:hover {
+  text-decoration: underline;
+}
+
+.login-btn {
+  width: 100%;
+  height: 48px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: white;
+  transition: all 0.3s;
+}
+
+.login-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px rgba(102, 126, 234, 0.4);
+}
+
+.card-footer {
+  text-align: center;
+  margin-top: 25px;
+  padding-top: 25px;
+  border-top: 1px solid #eee;
+}
+
+.register-hint {
+  font-size: 14px;
+  color: #666;
+}
+
+.register-link {
+  color: #667eea;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.register-link:hover {
+  text-decoration: underline;
 }
 </style>
