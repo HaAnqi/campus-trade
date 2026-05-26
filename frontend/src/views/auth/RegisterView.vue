@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { User, Lock, Check, Star } from '@element-plus/icons-vue';
 import * as authApi from '@/api/auth';
+
 const router = useRouter();
 const form = ref({
  username: '',
@@ -49,6 +50,7 @@ async function onSubmit() {
 
 <template>
   <div class="register-page">
+    <div class="page-mask"></div>
     <div class="register-container">
       <div class="register-card">
         <div class="card-header">
@@ -113,8 +115,11 @@ async function onSubmit() {
                   placeholder="请输入密码"
                   class="form-input"
                   autocomplete="new-password"
-                  @click:append="showPassword = !showPassword"
                 />
+                <span class="password-toggle" @click="showPassword = !showPassword">
+                  <Check v-if="showPassword" />
+                  <Lock v-else />
+                </span>
                 <div class="input-border-glow"></div>
               </div>
             </div>
@@ -128,8 +133,11 @@ async function onSubmit() {
                   placeholder="请确认密码"
                   class="form-input"
                   autocomplete="new-password"
-                  @click:append="showConfirmPassword = !showConfirmPassword"
                 />
+                <span class="password-toggle" @click="showConfirmPassword = !showConfirmPassword">
+                  <Check v-if="showConfirmPassword" />
+                  <Lock v-else />
+                </span>
                 <div class="input-border-glow"></div>
               </div>
             </div>
@@ -137,11 +145,12 @@ async function onSubmit() {
             <el-button
               type="primary"
               class="register-btn"
-              :loading="loading"
+              :disabled="loading"
               @click="onSubmit"
             >
-              <Check class="btn-icon" />
-              注 册
+              <Check v-if="!loading" class="btn-icon" />
+              <span v-if="loading">注册中...</span>
+              <span v-else>注 册</span>
             </el-button>
           </form>
         </div>
@@ -163,22 +172,46 @@ async function onSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 9999;
+}
+
+.register-page::before,
+.register-page::after {
+  content: none !important;
+  display: none !important;
+}
+
+.register-page > *::before,
+.register-page > *::after {
+  content: none !important;
+  display: none !important;
 }
 
 .register-container {
   width: 100%;
   max-width: 420px;
   padding: 20px;
+  position: relative;
+  z-index: 10;
 }
 
 .register-card {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.98);
   border-radius: 20px;
   padding: 40px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   position: relative;
-  z-index: 10;
+  z-index: 20;
+}
+
+.register-card::before,
+.register-card::after {
+  content: none !important;
+  display: none !important;
 }
 
 .card-header {
@@ -316,5 +349,28 @@ async function onSubmit() {
 
 .login-link:hover {
   text-decoration: underline;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #999;
+  font-size: 18px;
+  cursor: pointer;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.password-toggle:hover {
+  color: #667eea;
+}
+
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
 }
 </style>

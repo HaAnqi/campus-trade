@@ -7,31 +7,33 @@ import * as authApi from '@/api/auth'
 
 const router = useRouter()
 
-type LoginMode = 'username' | 'studentId'
+type LoginMode = 'email' | 'studentId'
 
-const mode = ref<LoginMode>('username')
+const mode = ref<LoginMode>('email')
 const showPassword = ref(false)
 const loading = ref(false)
 
 const form = ref({
-  username: '',
+  email: '',
   studentId: '',
   password: '',
 })
 
 async function onSubmit() {
-  if (!form.value.password || (!form.value.username && !form.value.studentId)) {
+  if (!form.value.password || (!form.value.email && !form.value.studentId)) {
     ElMessage.warning('请填写完整信息')
     return
   }
   
   loading.value = true
   try {
-    const data = mode.value === 'username' 
-      ? { username: form.value.username, password: form.value.password }
-      : { studentId: form.value.studentId, password: form.value.password }
+    const data = mode.value === 'email' 
+      ? { Email: form.value.email, Password: form.value.password }
+      : { StudentId: form.value.studentId, Password: form.value.password }
     
-    await authApi.login(data)
+    const result = await authApi.login(data)
+    localStorage.setItem('access_token', result.token)
+    localStorage.setItem('auth_user', JSON.stringify(result.user))
     ElMessage.success('登录成功')
     router.push('/')
   } catch (err: any) {
@@ -44,6 +46,7 @@ async function onSubmit() {
 
 <template>
   <div class="login-page">
+    <div class="page-mask"></div>
     <div class="login-container">
       <div class="login-card">
         <div class="card-header">
@@ -59,7 +62,7 @@ async function onSubmit() {
         <div class="card-body">
           <div class="mode-switch">
             <el-radio-group v-model="mode" class="radio-group">
-              <el-radio-button label="username" value="username">用户名登录</el-radio-button>
+              <el-radio-button label="email" value="email">邮箱登录</el-radio-button>
               <el-radio-button label="studentId" value="studentId">学号登录</el-radio-button>
             </el-radio-group>
           </div>
@@ -69,11 +72,12 @@ async function onSubmit() {
               <div class="input-wrapper">
                 <User class="input-icon" />
                 <el-input
-                  v-model="form.username"
-                  v-if="mode === 'username'"
-                  placeholder="请输入用户名"
+                  v-model="form.email"
+                  v-if="mode === 'email'"
+                  placeholder="请输入邮箱"
                   class="form-input"
-                  autocomplete="username"
+                  type="email"
+                  autocomplete="email"
                 />
                 <el-input
                   v-else
@@ -111,10 +115,11 @@ async function onSubmit() {
             <el-button
               type="primary"
               class="login-btn"
-              :loading="loading"
+              :disabled="loading"
               @click="onSubmit"
             >
-              登 录
+              <span v-if="loading">登录中...</span>
+              <span v-else>登 录</span>
             </el-button>
           </form>
         </div>
@@ -136,22 +141,46 @@ async function onSubmit() {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  z-index: 9999;
+}
+
+.login-page::before,
+.login-page::after {
+  content: none !important;
+  display: none !important;
+}
+
+.login-page > *::before,
+.login-page > *::after {
+  content: none !important;
+  display: none !important;
 }
 
 .login-container {
   width: 100%;
   max-width: 420px;
   padding: 20px;
+  position: relative;
+  z-index: 10;
 }
 
 .login-card {
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.98);
   border-radius: 20px;
   padding: 40px;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   position: relative;
-  z-index: 10;
+  z-index: 20;
+}
+
+.login-card::before,
+.login-card::after {
+  content: none !important;
+  display: none !important;
 }
 
 .card-header {

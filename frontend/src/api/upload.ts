@@ -1,4 +1,4 @@
-import request from './request'
+import { http } from './http'
 
 export interface UploadResponse {
   fileName: string
@@ -16,7 +16,7 @@ export interface DescriptionResult {
 }
 
 export async function uploadImage(formData: FormData): Promise<UploadResponse> {
-  return request.post('/api/upload/images', formData, {
+  return http.post('/upload/images', formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
     }
@@ -24,7 +24,7 @@ export async function uploadImage(formData: FormData): Promise<UploadResponse> {
 }
 
 export async function uploadImages(formData: FormData): Promise<UploadResponse[]> {
-  return request.post('/api/upload/images/batch', formData, {
+  return http.post('/upload/images/batch', formData, {
     headers: {
       'Content-Type': 'multipart/form-data'
     }
@@ -32,16 +32,16 @@ export async function uploadImages(formData: FormData): Promise<UploadResponse[]
 }
 
 export async function analyzeImage(imageUrl: string): Promise<AnalyzeResult> {
-  return request.post('/api/ai/analyze', { imageUrl })
+  return http.post('/ai/analyze', { imageUrl })
 }
 
 export async function analyzeText(text: string): Promise<{ safe: boolean; reason?: string }> {
-  return request.post('/api/ai/analyze/text', { text })
+  return http.post('/ai/analyze/text', { text })
 }
 
 export async function generateDescription(
   title: string,
   images: { imageUrl: string; objects: string[] }[]
 ): Promise<DescriptionResult> {
-  return request.post('/api/ai/generate-description', { title, images })
+  return http.post('/ai/generate-description', { title, images })
 }

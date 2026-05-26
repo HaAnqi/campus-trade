@@ -1,7 +1,7 @@
 /** 登录：用户名或学号二选一，与 PRD Users.StudentId 一致 */
 
-export type LoginByUsername = {
-  username: string
+export type LoginByEmail = {
+  email: string
   password: string
 }
 
@@ -10,7 +10,7 @@ export type LoginByStudentId = {
   password: string
 }
 
-export type LoginRequest = LoginByUsername | LoginByStudentId
+export type LoginRequest = LoginByEmail | LoginByStudentId
 
 export type AuthUser = {
   userId: number
