@@ -51,6 +51,11 @@ const router = createRouter({
           name: 'profile-favorites',
           component: () => import('@/views/user/FavoritesView.vue'),
         },
+        {
+          path: 'products',
+          name: 'profile-products',
+          component: () => import('@/views/user/MyProductsView.vue'),
+        },
       ],
     },
         {
@@ -94,6 +99,7 @@ const router = createRouter({
     {
       path: '/admin',
       component: () => import('@/layouts/AdminLayout.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
       children: [
         {
           path: '',
@@ -120,6 +126,16 @@ const router = createRouter({
           name: 'admin-banners',
           component: () => import('@/views/admin/AdminBannerView.vue'),
         },
+        {
+          path: 'products/review',
+          name: 'admin-product-review',
+          component: () => import('@/views/admin/AdminProductReviewView.vue'),
+        },
+        {
+          path: 'settings',
+          name: 'admin-settings',
+          component: () => import('@/views/admin/AdminSettingsView.vue'),
+        },
       ],
     },
     {
@@ -135,9 +151,26 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const token = localStorage.getItem('access_token')
+  
   if (to.meta.requiresAuth && !token) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
+  
+  if (to.meta.requiresAdmin) {
+    const authUser = localStorage.getItem('auth_user')
+    if (!authUser) {
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+    try {
+      const user = JSON.parse(authUser)
+      if (user.role !== 'Admin') {
+        return { name: 'home' }
+      }
+    } catch {
+      return { name: 'home' }
+    }
+  }
+  
   return true
 })
 

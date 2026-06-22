@@ -28,8 +28,8 @@ async function onSubmit() {
   loading.value = true
   try {
     const data = mode.value === 'email' 
-      ? { Email: form.value.email, Password: form.value.password }
-      : { StudentId: form.value.studentId, Password: form.value.password }
+      ? { email: form.value.email, password: form.value.password }
+      : { studentId: form.value.studentId, password: form.value.password }
     
     const result = await authApi.login(data)
     localStorage.setItem('access_token', result.token)

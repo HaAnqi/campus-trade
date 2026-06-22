@@ -19,8 +19,8 @@ export async function register(body: RegisterBody): Promise<void> {
 }
 
 export async function login(body: LoginRequest): Promise<LoginResponse> {
-  const res = await request.post<LoginResponse>('/auth/login', body)
-  return res.data
+  const res = await request.post('/auth/login', body) as LoginResponse
+  return res
 }
 
 export async function forgotPassword(body: ForgotPasswordRequest): Promise<void> {
