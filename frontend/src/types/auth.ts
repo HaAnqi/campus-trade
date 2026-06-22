@@ -1,7 +1,12 @@
-/** 登录：用户名或学号二选一，与 PRD Users.StudentId 一致 */
+/** 登录：邮箱、用户名或学号三选一 */
 
 export type LoginByEmail = {
   email: string
+  password: string
+}
+
+export type LoginByUsername = {
+  username: string
   password: string
 }
 
@@ -10,7 +15,7 @@ export type LoginByStudentId = {
   password: string
 }
 
-export type LoginRequest = LoginByEmail | LoginByStudentId
+export type LoginRequest = LoginByEmail | LoginByUsername | LoginByStudentId
 
 export type AuthUser = {
   userId: number
@@ -36,7 +41,15 @@ export type ResetPasswordRequest = {
   newPassword: string
 }
 
+export type ResetPasswordWithCodeRequest = {
+  studentId: string
+  email: string
+  verificationCode: string
+  newPassword: string
+}
+
 export type ChangePasswordRequest = {
   currentPassword: string
   newPassword: string
+  verificationCode: string
 }

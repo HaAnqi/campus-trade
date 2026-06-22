@@ -28,7 +28,14 @@ request.interceptors.response.use(
       localStorage.removeItem('auth_user')
       window.location.href = '/login'
     }
-    throw error.response?.data?.message || error.message || '请求失败'
+
+    const status = error.response?.status
+    if (status === 502 || status === 503 || error.code === 'ECONNREFUSED' || error.message === 'Network Error') {
+      throw new Error('无法连接后端服务，请先在终端运行：cd backend/src/CampusTrade.Api && dotnet run')
+    }
+
+    const msg = error.response?.data?.message ?? error.message ?? '请求失败'
+    throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg))
   }
 )
 

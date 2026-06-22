@@ -33,5 +33,7 @@ public static class DomainConstants
     public static class PaymentMethod
     {
         public const string Offline = "Offline";
+        public const string Alipay = "Alipay";
+        public const string WeChatPay = "WeChatPay";
     }
 }

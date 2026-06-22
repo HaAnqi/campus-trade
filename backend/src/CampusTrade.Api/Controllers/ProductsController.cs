@@ -48,4 +48,31 @@ public class ProductsController(ProductService products) : ControllerBase
         var id = await products.CreateAsync(uid, req, ct);
         return CreatedAtAction(nameof(Detail), new { id }, new { productId = id, status = "PendingReview" });
     }
+
+    [HttpGet("mine")]
+    [Authorize]
+    public async Task<IActionResult> Mine(CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        var list = await products.ListMineAsync(uid, ct);
+        return Ok(list);
+    }
+
+    [HttpPut("{id:int}")]
+    [Authorize]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateProductRequest req, CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        await products.UpdateAsync(uid, id, req, ct);
+        return Ok(new { message = "商品已更新" });
+    }
+
+    [HttpDelete("{id:int}")]
+    [Authorize]
+    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        await products.DeleteAsync(uid, id, ct);
+        return Ok(new { message = "商品已下架" });
+    }
 }

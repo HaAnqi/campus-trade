@@ -11,5 +11,8 @@ public interface IProductRepository
     Task BumpViewsAsync(int productId, CancellationToken ct = default);
     Task<int> CountPendingReviewAsync(CancellationToken ct = default);
     Task<int> CountProductsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<Product>> ListBySellerAsync(int sellerId, CancellationToken ct = default);
+    Task<IReadOnlyList<Product>> ListByStatusAsync(string? status, CancellationToken ct = default);
+    Task<int> ApproveAllPendingAsync(CancellationToken ct = default);
     void Add(Product product);
 }

@@ -21,6 +21,12 @@ const router = createRouter({
           props: true,
         },
         {
+          path: 'users/:id',
+          name: 'user-shop',
+          component: () => import('@/views/user/UserShopView.vue'),
+          props: true,
+        },
+        {
           path: 'publish',
           name: 'publish',
           meta: { requiresAuth: true },
@@ -99,7 +105,6 @@ const router = createRouter({
     {
       path: '/admin',
       component: () => import('@/layouts/AdminLayout.vue'),
-      meta: { requiresAuth: true, requiresAdmin: true },
       children: [
         {
           path: '',
@@ -127,9 +132,14 @@ const router = createRouter({
           component: () => import('@/views/admin/AdminBannerView.vue'),
         },
         {
-          path: 'products/review',
-          name: 'admin-product-review',
+          path: 'products',
+          name: 'admin-products',
           component: () => import('@/views/admin/AdminProductReviewView.vue'),
+        },
+        {
+          path: 'orders',
+          name: 'admin-orders',
+          component: () => import('@/views/admin/AdminOrderView.vue'),
         },
         {
           path: 'settings',
@@ -151,26 +161,9 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const token = localStorage.getItem('access_token')
-  
   if (to.meta.requiresAuth && !token) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
-  
-  if (to.meta.requiresAdmin) {
-    const authUser = localStorage.getItem('auth_user')
-    if (!authUser) {
-      return { name: 'login', query: { redirect: to.fullPath } }
-    }
-    try {
-      const user = JSON.parse(authUser)
-      if (user.role !== 'Admin') {
-        return { name: 'home' }
-      }
-    } catch {
-      return { name: 'home' }
-    }
-  }
-  
   return true
 })
 

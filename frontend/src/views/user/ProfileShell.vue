@@ -14,12 +14,19 @@ const active = computed(() => route.name as string)
         <el-card shadow="never">
           <el-menu :default-active="active" router>
             <el-menu-item index="profile" :route="{ name: 'profile' }">个人信息</el-menu-item>
+            <el-menu-item index="profile-messages" :route="{ name: 'profile-messages' }">
+              我的私信
+            </el-menu-item>
             <el-menu-item index="profile-password" :route="{ name: 'profile-password' }">
               修改密码
             </el-menu-item>
             <el-menu-item index="profile-favorites" :route="{ name: 'profile-favorites' }">
               我的收藏
             </el-menu-item>
+            <el-menu-item index="profile-products" :route="{ name: 'profile-products' }">
+              我发布的商品
+            </el-menu-item>
+            <el-menu-item index="orders" :route="{ name: 'orders' }">我的订单</el-menu-item>
           </el-menu>
         </el-card>
       </el-col>

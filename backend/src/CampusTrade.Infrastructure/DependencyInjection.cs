@@ -3,6 +3,7 @@ using CampusTrade.Infrastructure.Data;
 using CampusTrade.Infrastructure.Repositories;
 using CampusTrade.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,9 +16,11 @@ public static class DependencyInjection
         var cs = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("缺少连接字符串 ConnectionStrings:DefaultConnection");
         services.AddDbContext<AppDbContext>(options =>
-            options.UseSqlServer(
-                cs,
-                sql => sql.MigrationsAssembly(typeof(AppDbContext).Assembly.GetName().Name!)));
+            options
+                .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning))
+                .UseSqlServer(
+                    cs,
+                    sql => sql.MigrationsAssembly(typeof(AppDbContext).Assembly.GetName().Name!)));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<ICategoryRepository, CategoryRepository>();
@@ -33,6 +36,7 @@ public static class DependencyInjection
         
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddScoped<IStorageService, LocalStorageService>();
+        services.AddScoped<IEmailService, Email.SmtpEmailService>();
         
         return services;
     }

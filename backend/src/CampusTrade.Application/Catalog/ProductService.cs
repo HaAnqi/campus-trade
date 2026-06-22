@@ -1,11 +1,18 @@
 using CampusTrade.Application.Abstractions;
+using CampusTrade.Application.Admin;
+using CampusTrade.Application.AI;
 using CampusTrade.Application.Common;
 using CampusTrade.Domain;
 using CampusTrade.Domain.Entities;
 
 namespace CampusTrade.Application.Catalog;
 
-public class ProductService(IProductRepository products, IUnitOfWork unitOfWork)
+public class ProductService(
+    IProductRepository products,
+    IUserRepository users,
+    IUnitOfWork unitOfWork,
+    IReviewSettingsService reviewSettings,
+    IAiReviewService aiReview)
 {
     public async Task<PagedResult<ProductListItemDto>> ListAsync(ProductListQuery query, CancellationToken ct = default)
     {
@@ -31,6 +38,26 @@ public class ProductService(IProductRepository products, IUnitOfWork unitOfWork)
         if (req.Price < 0 || req.Quantity < 1)
             throw new AppException("价格或数量不合法");
 
+        var imageList = (req.ImageUrls ?? Array.Empty<string>())
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Select(u => u.Trim())
+            .ToList();
+
+        var aiApproved = true;
+        if (imageList.Count > 0)
+        {
+            var aiResult = await aiReview.ReviewProductAsync(
+                req.Title.Trim(),
+                req.Description.Trim(),
+                imageList);
+            aiApproved = aiResult.Approved;
+        }
+
+        // 默认开启自动审核：AI 通过或全局自动上架开关开启时直接上架
+        var status = reviewSettings.AutoApprove || aiApproved
+            ? DomainConstants.ProductStatus.OnShelf
+            : DomainConstants.ProductStatus.PendingReview;
+
         var product = new Product
         {
             UserId = sellerId,
@@ -40,19 +67,17 @@ public class ProductService(IProductRepository products, IUnitOfWork unitOfWork)
             Price = req.Price,
             Quantity = req.Quantity,
             Condition = req.Condition,
-            Status = DomainConstants.ProductStatus.PendingReview,
+            Status = status,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };
         var order = 0;
-        foreach (var url in req.ImageUrls ?? Array.Empty<string>())
+        foreach (var url in imageList)
         {
-            if (string.IsNullOrWhiteSpace(url))
-                continue;
             product.Images.Add(
                 new ProductImage
                 {
-                    ImageUrl = url.Trim(),
+                    ImageUrl = url,
                     IsMain = order == 0,
                     SortOrder = order++,
                     CreatedAt = DateTime.UtcNow,
@@ -72,6 +97,118 @@ public class ProductService(IProductRepository products, IUnitOfWork unitOfWork)
         p.Status = approve ? DomainConstants.ProductStatus.OnShelf : DomainConstants.ProductStatus.OffShelf;
         p.UpdatedAt = DateTime.UtcNow;
         await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<ProductListItemDto>> ListMineAsync(int sellerId, CancellationToken ct = default)
+    {
+        var list = await products.ListBySellerAsync(sellerId, ct);
+        return list.Select(MapListItem).ToList();
+    }
+
+    public async Task<UserShopDto?> GetUserShopAsync(int userId, CancellationToken ct = default)
+    {
+        var user = await users.GetByIdAsync(userId, ct);
+        if (user == null || !user.IsActive)
+            return null;
+
+        var list = await products.ListBySellerAsync(userId, ct);
+        var onShelf = list
+            .Where(p => p.Status == DomainConstants.ProductStatus.OnShelf)
+            .Select(MapListItem)
+            .ToList();
+
+        return new UserShopDto
+        {
+            UserId = user.UserId,
+            Username = user.Username,
+            Products = onShelf,
+        };
+    }
+
+    public async Task UpdateAsync(int sellerId, int productId, UpdateProductRequest req, CancellationToken ct = default)
+    {
+        var p = await products.GetByIdTrackedAsync(productId, ct) ?? throw new AppException("商品不存在", 404);
+        if (p.UserId != sellerId)
+            throw new AppException("无权修改此商品", 403);
+        if (p.Status is DomainConstants.ProductStatus.SoldOut)
+            throw new AppException("已售出商品不可修改");
+
+        if (!string.IsNullOrWhiteSpace(req.Title))
+            p.Title = req.Title.Trim();
+        if (!string.IsNullOrWhiteSpace(req.Description))
+            p.Description = req.Description.Trim();
+        if (req.Price.HasValue)
+            p.Price = req.Price.Value;
+        if (req.Quantity.HasValue)
+            p.Quantity = req.Quantity.Value;
+        if (req.CategoryId.HasValue)
+            p.CategoryId = req.CategoryId.Value;
+        if (req.Condition != null)
+            p.Condition = req.Condition;
+
+        if (req.ImageUrls != null)
+        {
+            p.Images.Clear();
+            var order = 0;
+            foreach (var url in req.ImageUrls)
+            {
+                if (string.IsNullOrWhiteSpace(url))
+                    continue;
+                p.Images.Add(
+                    new ProductImage
+                    {
+                        ImageUrl = url.Trim(),
+                        IsMain = order == 0,
+                        SortOrder = order++,
+                        CreatedAt = DateTime.UtcNow,
+                    });
+            }
+        }
+
+        if (p.Status == DomainConstants.ProductStatus.OffShelf)
+            p.Status = reviewSettings.AutoApprove
+                ? DomainConstants.ProductStatus.OnShelf
+                : DomainConstants.ProductStatus.PendingReview;
+
+        p.UpdatedAt = DateTime.UtcNow;
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task DeleteAsync(int sellerId, int productId, CancellationToken ct = default)
+    {
+        var p = await products.GetByIdTrackedAsync(productId, ct) ?? throw new AppException("商品不存在", 404);
+        if (p.UserId != sellerId)
+            throw new AppException("无权删除此商品", 403);
+        p.Status = DomainConstants.ProductStatus.OffShelf;
+        p.UpdatedAt = DateTime.UtcNow;
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<AdminProductItemDto>> ListAdminAsync(string? status, CancellationToken ct = default)
+    {
+        var list = await products.ListByStatusAsync(status, ct);
+        return list.Select(MapAdminItem).ToList();
+    }
+
+    public async Task<int> ApproveAllPendingAsync(CancellationToken ct = default) =>
+        await products.ApproveAllPendingAsync(ct);
+
+    private static AdminProductItemDto MapAdminItem(Product p)
+    {
+        var main = p.Images.OrderByDescending(i => i.IsMain).ThenBy(i => i.SortOrder).FirstOrDefault();
+        return new AdminProductItemDto
+        {
+            ProductId = p.ProductId,
+            Title = p.Title,
+            Description = p.Description,
+            Price = p.Price,
+            Condition = p.Condition,
+            SellerName = p.Seller?.Username ?? "",
+            SellerStudentId = p.Seller?.StudentId ?? "",
+            MainImageUrl = main?.ImageUrl,
+            Status = p.Status,
+            CreatedAt = p.CreatedAt,
+        };
     }
 
     private static ProductListItemDto MapListItem(Product p)

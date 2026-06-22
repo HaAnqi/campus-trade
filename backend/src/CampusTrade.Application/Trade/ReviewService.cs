@@ -1,3 +1,4 @@
+using CampusTrade.Application.Auth;
 using CampusTrade.Application.Abstractions;
 using CampusTrade.Application.Common;
 using CampusTrade.Domain;
@@ -5,7 +6,7 @@ using CampusTrade.Domain.Entities;
 
 namespace CampusTrade.Application.Trade;
 
-public class ReviewService(IOrderRepository orders, IUnitOfWork unitOfWork)
+public class ReviewService(IOrderRepository orders, IUserRepository users, IUnitOfWork unitOfWork)
 {
     public async Task<int> CreateAsync(int reviewerId, CreateReviewRequest req, CancellationToken ct = default)
     {
@@ -26,6 +27,9 @@ public class ReviewService(IOrderRepository orders, IUnitOfWork unitOfWork)
         if (order.SellerId == reviewerId && req.RevieweeId != order.BuyerId)
             throw new AppException("卖家只能评价买家");
 
+        if (await unitOfWork.Reviews.ExistsAsync(req.OrderId, reviewerId, ct))
+            throw new AppException("您已评价过此订单");
+
         var review = new Review
         {
             OrderId = req.OrderId,
@@ -37,6 +41,11 @@ public class ReviewService(IOrderRepository orders, IUnitOfWork unitOfWork)
         };
 
         unitOfWork.Reviews.Add(review);
+
+        var reviewee = await users.GetByIdAsync(req.RevieweeId, ct);
+        if (reviewee != null)
+            CreditScoreRules.ApplyDelta(reviewee, CreditScoreRules.DeltaForReviewRating(req.Rating));
+
         await unitOfWork.SaveChangesAsync(ct);
         return review.ReviewId;
     }

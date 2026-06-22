@@ -68,6 +68,7 @@ public class LocalStorageService : IStorageService
 
     public string GetFileUrl(string fileName)
     {
-        return $"{_options.BaseUrl}/{fileName}";
+        var baseUrl = (_options.BaseUrl ?? "/uploads").TrimEnd('/');
+        return $"{baseUrl}/{fileName.TrimStart('/')}";
     }
 }

@@ -41,6 +41,38 @@ public class MessagesController(MessageService service) : ControllerBase
         await service.MarkAsReadAsync(userId, senderId, ct);
         return Ok(new { success = true });
     }
+
+    [HttpGet("unread-count")]
+    public async Task<IActionResult> GetUnreadCount(CancellationToken ct)
+    {
+        var userId = UserContext.GetUserId(User);
+        var count = await service.GetUnreadCountAsync(userId, ct);
+        return Ok(new { count });
+    }
+
+    [HttpGet("trade-notifications/unread-count")]
+    public async Task<IActionResult> GetTradeUnreadCount(CancellationToken ct)
+    {
+        var userId = UserContext.GetUserId(User);
+        var count = await service.GetTradeUnreadCountAsync(userId, ct);
+        return Ok(new { count });
+    }
+
+    [HttpGet("trade-notifications")]
+    public async Task<IActionResult> GetTradeNotifications(CancellationToken ct)
+    {
+        var userId = UserContext.GetUserId(User);
+        var list = await service.GetTradeNotificationsAsync(userId, ct);
+        return Ok(list);
+    }
+
+    [HttpPost("trade-notifications/read")]
+    public async Task<IActionResult> MarkTradeNotificationsRead(CancellationToken ct)
+    {
+        var userId = UserContext.GetUserId(User);
+        await service.MarkTradeNotificationsReadAsync(userId, ct);
+        return Ok(new { success = true });
+    }
 }
 
 public class SendMessageRequest

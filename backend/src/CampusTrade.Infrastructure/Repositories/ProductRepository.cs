@@ -69,5 +69,43 @@ public class ProductRepository(AppDbContext db) : IProductRepository
 
     public Task<int> CountProductsAsync(CancellationToken ct = default) => db.Products.CountAsync(ct);
 
+    public async Task<IReadOnlyList<Product>> ListBySellerAsync(int sellerId, CancellationToken ct = default) =>
+        await db.Products.AsNoTracking()
+            .Include(p => p.Images)
+            .Where(p => p.UserId == sellerId)
+            .OrderByDescending(p => p.CreatedAt)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Product>> ListByStatusAsync(string? status, CancellationToken ct = default)
+    {
+        var q = db.Products.AsNoTracking()
+            .Include(p => p.Images)
+            .Include(p => p.Seller)
+            .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(status) && status != "all")
+        {
+            var mapped = status switch
+            {
+                "pending" => DomainConstants.ProductStatus.PendingReview,
+                "approved" => DomainConstants.ProductStatus.OnShelf,
+                "rejected" => DomainConstants.ProductStatus.OffShelf,
+                _ => status,
+            };
+            q = q.Where(p => p.Status == mapped);
+        }
+
+        return await q.OrderByDescending(p => p.CreatedAt).ToListAsync(ct);
+    }
+
+    public async Task<int> ApproveAllPendingAsync(CancellationToken ct = default) =>
+        await db.Products
+            .Where(p => p.Status == DomainConstants.ProductStatus.PendingReview)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(p => p.Status, DomainConstants.ProductStatus.OnShelf)
+                    .SetProperty(p => p.UpdatedAt, DateTime.UtcNow),
+                ct);
+
     public void Add(Product product) => db.Products.Add(product);
 }

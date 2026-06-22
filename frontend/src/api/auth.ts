@@ -1,10 +1,12 @@
 import request from '@/api/request'
 import type {
+  AuthUser,
   ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
   ResetPasswordRequest,
+  ResetPasswordWithCodeRequest,
 } from '@/types/auth'
 
 export type RegisterBody = {
@@ -19,12 +21,39 @@ export async function register(body: RegisterBody): Promise<void> {
 }
 
 export async function login(body: LoginRequest): Promise<LoginResponse> {
-  const res = await request.post('/auth/login', body) as LoginResponse
-  return res
+  const data = (await request.post('/auth/login', body)) as LoginResponse & {
+    Token?: string
+    User?: AuthUser & { UserId?: number }
+  }
+  const token = data.token ?? data.Token ?? ''
+  const user = data.user ?? data.User
+  if (token) {
+    localStorage.setItem('access_token', token)
+  }
+  if (user) {
+    localStorage.setItem(
+      'auth_user',
+      JSON.stringify({
+        userId: user.userId ?? user.UserId,
+        username: user.username,
+        studentId: user.studentId,
+        role: user.role,
+      }),
+    )
+  }
+  return { token, user: user as AuthUser }
 }
 
 export async function forgotPassword(body: ForgotPasswordRequest): Promise<void> {
   await request.post('/auth/forgot-password', body)
+}
+
+export async function sendForgotPasswordCode(body: ForgotPasswordRequest): Promise<void> {
+  await request.post('/auth/forgot-password', body)
+}
+
+export async function resetPasswordWithCode(body: ResetPasswordWithCodeRequest): Promise<void> {
+  await request.post('/auth/reset-password-with-code', body)
 }
 
 export async function resetPassword(body: ResetPasswordRequest): Promise<void> {
@@ -33,4 +62,8 @@ export async function resetPassword(body: ResetPasswordRequest): Promise<void> {
 
 export async function changePassword(body: ChangePasswordRequest): Promise<void> {
   await request.post('/auth/change-password', body)
+}
+
+export async function sendChangePasswordCode(): Promise<void> {
+  await request.post('/auth/send-change-password-code')
 }

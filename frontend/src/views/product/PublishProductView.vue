@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Upload } from '@element-plus/icons-vue'
+import { Upload, Star, Check, Close } from '@element-plus/icons-vue'
 import { createProduct, getCategories } from '@/api/products'
-import { uploadImage } from '@/api/upload'
+import { uploadImage, analyzeImage, generateDescriptionFromImage } from '@/api/upload'
+import { resolveMediaUrl } from '@/utils/media'
+
+const router = useRouter()
 
 const form = ref({
   title: '',
@@ -18,6 +22,16 @@ const categories = ref<{ categoryId: number; name: string }[]>([])
 const loading = ref(false)
 const imageUrls = ref<string[]>([])
 const uploadLoading = ref(false)
+const aiAnalyzing = ref(false)
+const aiGenerating = ref(false)
+
+interface AiImageResult {
+  url: string
+  approved: boolean
+  tags: string[]
+}
+
+const aiResults = ref<AiImageResult[]>([])
 
 const conditions = [
   { label: '全新', value: '全新' },
@@ -26,6 +40,16 @@ const conditions = [
   { label: '使用已久', value: '使用已久' },
   { label: '可接受', value: '可接受' },
 ]
+
+function getAiContext() {
+  const category = categories.value.find((c) => c.categoryId === form.value.categoryId)
+  return {
+    title: form.value.title || undefined,
+    categoryName: category?.name,
+    condition: form.value.condition || undefined,
+    price: form.value.price > 0 ? form.value.price : undefined,
+  }
+}
 
 async function loadCategories() {
   try {
@@ -42,17 +66,69 @@ async function handleImageUpload(file: File) {
     formData.append('file', file)
     const result = await uploadImage(formData)
     imageUrls.value.push(result.url)
-    ElMessage.success('图片上传成功')
-  } catch (err: any) {
-    ElMessage.error(err.message || '图片上传失败')
+
+    aiAnalyzing.value = true
+    try {
+      const analysis = await analyzeImage(result.url, getAiContext())
+      aiResults.value.push({
+        url: result.url,
+        approved: analysis.approved,
+        tags: analysis.tags,
+      })
+      if (analysis.approved) {
+        ElMessage.success('图片 AI 审核通过')
+      } else {
+        ElMessage.warning(analysis.message || '图片需人工复核')
+      }
+      if (!form.value.description && analysis.generatedDescription) {
+        form.value.description = analysis.generatedDescription
+      }
+    } finally {
+      aiAnalyzing.value = false
+    }
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '图片上传失败')
   } finally {
     uploadLoading.value = false
   }
 }
 
+function removeImage(index: number) {
+  const url = imageUrls.value[index]
+  imageUrls.value.splice(index, 1)
+  aiResults.value = aiResults.value.filter((r) => r.url !== url)
+}
+
+async function handleAiGenerateDescription() {
+  if (imageUrls.value.length === 0) {
+    ElMessage.warning('请先上传图片')
+    return
+  }
+  aiGenerating.value = true
+  try {
+    const desc = await generateDescriptionFromImage(imageUrls.value[0]!, getAiContext())
+    if (desc) {
+      form.value.description = desc
+      ElMessage.success('AI 已生成描述')
+    }
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : 'AI 生成失败')
+  } finally {
+    aiGenerating.value = false
+  }
+}
+
+function getAiResult(url: string) {
+  return aiResults.value.find((r) => r.url === url)
+}
+
 async function submit() {
   if (!form.value.title || !form.value.description || !form.value.categoryId) {
     ElMessage.warning('请填写标题、描述并选择分类')
+    return
+  }
+  if (imageUrls.value.length === 0) {
+    ElMessage.warning('请至少上传一张商品图片')
     return
   }
   loading.value = true
@@ -66,7 +142,8 @@ async function submit() {
       condition: form.value.condition,
       imageUrls: imageUrls.value,
     })
-    ElMessage.success('商品发布成功，等待审核')
+    ElMessage.success('商品发布成功，已上架展示')
+    await router.push('/')
     form.value = {
       title: '',
       description: '',
@@ -76,8 +153,9 @@ async function submit() {
       condition: undefined,
     }
     imageUrls.value = []
-  } catch (err: any) {
-    ElMessage.error(err.message || '发布失败')
+    aiResults.value = []
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '发布失败')
   } finally {
     loading.value = false
   }
@@ -90,18 +168,13 @@ onMounted(loadCategories)
   <div class="ct-page">
     <el-card shadow="never">
       <h2 class="title">发布商品</h2>
-      <p class="hint">提交后商品状态为「待审核」，审核通过后即可上架展示。</p>
-      <el-form label-width="100px" style="max-width: 640px">
+      <p class="hint">建议先填写标题、分类和新旧程度，再上传图片或点击 AI 生成描述，内容会更贴合商品。</p>
+      <el-form label-width="100px" style="max-width: 720px">
         <el-form-item label="标题">
           <el-input v-model="form.title" maxlength="100" show-word-limit placeholder="请输入商品标题" />
         </el-form-item>
         <el-form-item label="分类">
-          <el-select
-            v-model="form.categoryId"
-            placeholder="选择分类"
-            filterable
-            style="width: 100%"
-          >
+          <el-select v-model="form.categoryId" placeholder="选择分类" filterable style="width: 100%">
             <el-option
               v-for="c in categories"
               :key="c.categoryId"
@@ -111,18 +184,8 @@ onMounted(loadCategories)
           </el-select>
         </el-form-item>
         <el-form-item label="新旧程度">
-          <el-select
-            v-model="form.condition"
-            placeholder="选择新旧程度"
-            clearable
-            style="width: 100%"
-          >
-            <el-option
-              v-for="c in conditions"
-              :key="c.value"
-              :label="c.label"
-              :value="c.value"
-            />
+          <el-select v-model="form.condition" placeholder="选择新旧程度" clearable style="width: 100%">
+            <el-option v-for="c in conditions" :key="c.value" :label="c.label" :value="c.value" />
           </el-select>
         </el-form-item>
         <el-form-item label="价格">
@@ -136,31 +199,52 @@ onMounted(loadCategories)
             v-model="form.description"
             type="textarea"
             :rows="6"
-            placeholder="请详细描述商品的品牌、型号、使用情况等信息"
+            placeholder="请详细描述商品信息"
           />
+          <div class="ai-actions">
+            <el-button
+              v-if="imageUrls.length > 0"
+              size="small"
+              :loading="aiGenerating"
+              @click="handleAiGenerateDescription"
+            >
+              <el-icon><Star /></el-icon>
+              AI 生成描述
+            </el-button>
+            <span v-if="aiAnalyzing" class="ai-hint">AI 正在审核图片...</span>
+          </div>
         </el-form-item>
         <el-form-item label="图片">
-          <el-upload
-            :action="''"
-            :auto-upload="false"
-            :on-change="(file: any) => handleImageUpload(file.raw)"
-            list-type="picture-card"
-            :limit="6"
-            :file-list="imageUrls.map((url, index) => ({
-              uid: index.toString(),
-              name: `图片${index + 1}`,
-              status: 'success',
-              url: url,
-            }))"
-          >
-            <div v-if="imageUrls.length < 6">
-              <Upload class="el-icon-upload" />
-              <div class="el-upload__text">上传图片</div>
+          <div class="image-grid">
+            <div v-for="(url, index) in imageUrls" :key="url" class="image-item">
+              <img :src="resolveMediaUrl(url)" alt="商品图片" />
+              <div
+                v-if="getAiResult(url)"
+                :class="['ai-badge', getAiResult(url)!.approved ? 'pass' : 'fail']"
+              >
+                <el-icon><Check v-if="getAiResult(url)!.approved" /><Close v-else /></el-icon>
+                {{ getAiResult(url)!.approved ? 'AI审核通过' : '需人工审核' }}
+              </div>
+              <button type="button" class="remove-btn" @click="removeImage(index)">×</button>
             </div>
-          </el-upload>
+            <el-upload
+              v-if="imageUrls.length < 6"
+              :action="''"
+              :auto-upload="false"
+              :show-file-list="false"
+              :on-change="(file: any) => handleImageUpload(file.raw)"
+            >
+              <div class="upload-trigger">
+                <el-icon><Upload /></el-icon>
+                <span>上传图片</span>
+              </div>
+            </el-upload>
+          </div>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="loading" @click="submit">提交审核</el-button>
+          <el-button type="primary" :loading="loading || uploadLoading" @click="submit">
+            发布商品
+          </el-button>
         </el-form-item>
       </el-form>
     </el-card>
@@ -176,11 +260,94 @@ onMounted(loadCategories)
 .hint {
   margin: 0 0 16px;
   color: #909399;
-  font-size: 12px;
+  font-size: 13px;
 }
 
-.upload-tip {
+.ai-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.ai-hint {
   font-size: 12px;
   color: #909399;
+}
+
+.image-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.image-item {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #ebeef5;
+}
+
+.image-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ai-badge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  font-size: 11px;
+  color: #fff;
+}
+
+.ai-badge.pass {
+  background: rgba(16, 185, 129, 0.85);
+}
+
+.ai-badge.fail {
+  background: rgba(239, 68, 68, 0.85);
+}
+
+.remove-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 22px;
+  height: 22px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.upload-trigger {
+  width: 120px;
+  height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed #dcdfe6;
+  border-radius: 8px;
+  color: #909399;
+  cursor: pointer;
+}
+
+.upload-trigger:hover {
+  border-color: #409eff;
+  color: #409eff;
 }
 </style>

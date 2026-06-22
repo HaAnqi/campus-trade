@@ -1,33 +1,34 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { List, Message, ShoppingCart } from '@element-plus/icons-vue'
 import { getProductDetail } from '@/api/products'
 import { toggleFavorite, checkFavorite } from '@/api/favorites'
 import { getComments, createComment, type CommentItem } from '@/api/comments'
+import { createOrder } from '@/api/orders'
+import EmojiPicker from '@/components/common/EmojiPicker.vue'
+import { resolveMediaUrl } from '@/utils/media'
 
 const route = useRoute()
 const router = useRouter()
 const id = computed(() => Number(route.params.id))
 
-interface Product {
-  id: number
-  name: string
+interface ProductDetail {
+  productId: number
+  sellerId: number
+  sellerName: string
+  sellerStudentId: string
+  title: string
   description: string
   price: number
-  originalPrice: number
-  images: string[]
-  categoryId: number
-  categoryName: string
-  userId: number
-  userName: string
-  userAvatar: string
-  status: number
-  createdAt: string
+  quantity: number
+  status: string
   views: number
+  imageUrls: string[]
 }
 
-const product = ref<Product | null>(null)
+const product = ref<ProductDetail | null>(null)
 const currentImageIndex = ref(0)
 const isFavorited = ref(false)
 const comments = ref<CommentItem[]>([])
@@ -35,6 +36,23 @@ const newComment = ref('')
 const replyCommentId = ref<number | null>(null)
 const replyContent = ref('')
 const loading = ref(false)
+const showOrderDialog = ref(false)
+const orderSubmitting = ref(false)
+const orderForm = ref({
+  quantity: 1,
+  tradeLocation: '',
+  tradeTime: '',
+  remark: '',
+  paymentMethod: 'Offline' as string,
+})
+const showCommentEmoji = ref(false)
+const showReplyEmoji = ref(false)
+
+const canOrder = computed(
+  () => product.value?.status === 'OnShelf' && (product.value?.quantity ?? 0) > 0,
+)
+
+const orderTotal = computed(() => (product.value?.price ?? 0) * orderForm.value.quantity)
 
 async function loadProduct() {
   loading.value = true
@@ -111,6 +129,57 @@ function showReplyInput(commentId: number) {
   }
 }
 
+function openOrderDialog() {
+  if (!localStorage.getItem('access_token')) {
+    router.push({ name: 'login', query: { redirect: route.fullPath } })
+    return
+  }
+  orderForm.value = {
+    quantity: 1,
+    tradeLocation: '',
+    tradeTime: '',
+    remark: '',
+    paymentMethod: 'Offline',
+  }
+  showOrderDialog.value = true
+}
+
+async function submitOrder() {
+  if (!product.value || !orderForm.value.tradeLocation.trim()) {
+    ElMessage.warning('请填写交易地点')
+    return
+  }
+  orderSubmitting.value = true
+  try {
+    const res = await createOrder({
+      productId: product.value.productId,
+      quantity: orderForm.value.quantity,
+      tradeLocation: orderForm.value.tradeLocation.trim(),
+      tradeTime: orderForm.value.tradeTime || undefined,
+      remark: orderForm.value.remark || undefined,
+      paymentMethod: orderForm.value.paymentMethod,
+    })
+    ElMessage.success('下单成功，等待卖家确认')
+    showOrderDialog.value = false
+    router.push({ name: 'order-detail', params: { id: String(res.orderId) } })
+  } catch (err) {
+    console.error('下单失败', err)
+    ElMessage.error(err instanceof Error ? err.message : '下单失败')
+  } finally {
+    orderSubmitting.value = false
+  }
+}
+
+function appendEmoji(target: 'comment' | 'reply', emoji: string) {
+  if (target === 'comment') {
+    newComment.value += emoji
+    showCommentEmoji.value = false
+  } else {
+    replyContent.value += emoji
+    showReplyEmoji.value = false
+  }
+}
+
 onMounted(loadProduct)
 </script>
 
@@ -124,20 +193,20 @@ onMounted(loadProduct)
           <el-card shadow="never" class="image-card">
             <div class="image-carousel">
               <img
-                v-if="product.images?.length"
-                :src="product.images[currentImageIndex]"
-                :alt="product.name"
+                v-if="product.imageUrls?.length"
+                :src="resolveMediaUrl(product.imageUrls[currentImageIndex])"
+                :alt="product.title"
                 class="main-image"
               />
               <div v-else class="image-placeholder">
                 <span>暂无图片</span>
               </div>
             </div>
-            <div v-if="product.images?.length > 1" class="image-thumbnails">
+            <div v-if="product.imageUrls?.length > 1" class="image-thumbnails">
               <img
-                v-for="(url, idx) in product.images"
+                v-for="(url, idx) in product.imageUrls"
                 :key="idx"
-                :src="url"
+                :src="resolveMediaUrl(url)"
                 :class="['thumbnail', { active: currentImageIndex === idx }]"
                 @click="currentImageIndex = Number(idx)"
               />
@@ -146,15 +215,17 @@ onMounted(loadProduct)
         </el-col>
         <el-col :xs="24" :md="12">
           <el-card shadow="never" class="info-card">
-            <h2 class="title">{{ product.name }}</h2>
+            <h2 class="title">{{ product.title }}</h2>
             <div class="price">¥{{ product.price.toFixed(2) }}</div>
             <div class="meta">
+              <span>库存: {{ product.quantity }}</span>
               <span>浏览: {{ product.views }}次</span>
             </div>
             <div class="seller-info">
               <div class="seller-label">卖家信息</div>
               <div class="seller-detail">
-                <span class="seller-name">{{ product.userName }}</span>
+                <span class="seller-name">{{ product.sellerName }}</span>
+                <span class="seller-id">学号 {{ product.sellerStudentId }}</span>
               </div>
             </div>
             <div class="actions">
@@ -165,7 +236,14 @@ onMounted(loadProduct)
               >
                 {{ isFavorited ? '已收藏' : '收藏' }}
               </el-button>
-              <el-button type="success" :icon="ShoppingCart">下单</el-button>
+              <el-button
+                type="success"
+                :icon="ShoppingCart"
+                :disabled="!canOrder"
+                @click="openOrderDialog"
+              >
+                下单
+              </el-button>
             </div>
           </el-card>
         </el-col>
@@ -179,13 +257,23 @@ onMounted(loadProduct)
       <el-card v-if="product" class="mt" shadow="never">
         <h3 class="sub">留言区</h3>
         <div class="comment-input">
-          <el-input
-            v-model="newComment"
-            placeholder="发表留言..."
-            :rows="2"
-            type="textarea"
-            @keyup.enter.ctrl="handleSubmitComment"
-          />
+          <div class="comment-input-main">
+            <el-input
+              v-model="newComment"
+              placeholder="发表留言..."
+              :rows="2"
+              type="textarea"
+              @keyup.enter.ctrl="handleSubmitComment"
+            />
+            <div class="comment-toolbar">
+              <el-popover v-model:visible="showCommentEmoji" placement="top" :width="296" trigger="click">
+                <template #reference>
+                  <el-button text size="small" class="emoji-btn-ref">😊 表情</el-button>
+                </template>
+                <EmojiPicker @pick="appendEmoji('comment', $event)" />
+              </el-popover>
+            </div>
+          </div>
           <el-button type="primary" :icon="Message" @click="handleSubmitComment">
             发表
           </el-button>
@@ -205,9 +293,15 @@ onMounted(loadProduct)
             <div v-if="replyCommentId === c.commentId" class="reply-input">
               <el-input
                 v-model="replyContent"
-                placeholder="回复 {{ c.username }}..."
+                :placeholder="`回复 ${c.username}...`"
                 @keyup.enter.ctrl="handleReply(c.commentId)"
               />
+              <el-popover v-model:visible="showReplyEmoji" placement="top" :width="296" trigger="click">
+                <template #reference>
+                  <el-button text size="small">😊</el-button>
+                </template>
+                <EmojiPicker @pick="appendEmoji('reply', $event)" />
+              </el-popover>
               <el-button size="small" @click="handleReply(c.commentId)">回复</el-button>
             </div>
             <div v-if="c.replies?.length" class="replies">
@@ -223,6 +317,51 @@ onMounted(loadProduct)
       </el-card>
 
       <el-empty v-else description="商品不存在" />
+
+    <el-dialog v-model="showOrderDialog" width="520px" class="order-dialog" :show-close="true">
+      <template #header>
+        <div class="order-dialog-header">
+          <el-icon class="order-dialog-icon"><ShoppingCart /></el-icon>
+          <div>
+            <h3>确认下单</h3>
+            <p v-if="product">{{ product.title }} · 合计 ¥{{ orderTotal.toFixed(2) }}</p>
+          </div>
+        </div>
+      </template>
+      <el-form label-width="90px" class="order-form">
+        <el-form-item label="购买数量">
+          <el-input-number v-model="orderForm.quantity" :min="1" :max="product?.quantity ?? 1" />
+        </el-form-item>
+        <el-form-item label="交易方式">
+          <div class="offline-trade-card">
+            <span class="offline-icon">🤝</span>
+            <div>
+              <strong>校内面交</strong>
+              <p>约定地点当面验货交易，无需线上扫码支付。下单后请等待卖家确认，再按约定完成交易。</p>
+            </div>
+          </div>
+        </el-form-item>
+        <el-form-item label="交易地点" required>
+          <el-input v-model="orderForm.tradeLocation" placeholder="如：图书馆门口" />
+        </el-form-item>
+        <el-form-item label="约定时间">
+          <el-date-picker
+            v-model="orderForm.tradeTime"
+            type="datetime"
+            placeholder="选择交易时间"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="orderForm.remark" type="textarea" :rows="2" placeholder="可选，补充交易说明" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showOrderDialog = false">取消</el-button>
+        <el-button type="primary" :loading="orderSubmitting" @click="submitOrder">提交订单</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -344,10 +483,71 @@ onMounted(loadProduct)
   display: flex;
   gap: 12px;
   margin-bottom: 20px;
+  align-items: flex-end;
 }
 
-.comment-input :deep(.el-input) {
+.comment-input-main {
   flex: 1;
+}
+
+.comment-toolbar {
+  margin-top: 6px;
+}
+
+.order-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.order-dialog-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #4338ca;
+}
+
+.order-dialog-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.order-dialog-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(135deg, #60a5fa, #a78bfa);
+  box-sizing: border-box;
+}
+
+.offline-trade-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(139, 92, 246, 0.2);
+  background: linear-gradient(135deg, rgba(237, 233, 254, 0.6), rgba(255, 255, 255, 0.95));
+  width: 100%;
+}
+
+.offline-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+
+.offline-trade-card strong {
+  display: block;
+  margin-bottom: 6px;
+  color: #4338ca;
+}
+
+.offline-trade-card p {
+  margin: 0;
+  font-size: 13px;
+  color: #64748b;
+  line-height: 1.5;
 }
 
 .comment-list {

@@ -1,5 +1,12 @@
 namespace CampusTrade.Application.Catalog;
 
+public class UserShopDto
+{
+    public int UserId { get; set; }
+    public string Username { get; set; } = string.Empty;
+    public IReadOnlyList<ProductListItemDto> Products { get; set; } = Array.Empty<ProductListItemDto>();
+}
+
 public class ProductListQuery
 {
     public int? CategoryId { get; set; }
@@ -39,6 +46,31 @@ public class CreateProductRequest
     public int Quantity { get; set; } = 1;
     public string? Condition { get; set; }
     public IReadOnlyList<string>? ImageUrls { get; set; }
+}
+
+public class UpdateProductRequest
+{
+    public string? Title { get; set; }
+    public string? Description { get; set; }
+    public decimal? Price { get; set; }
+    public int? Quantity { get; set; }
+    public int? CategoryId { get; set; }
+    public string? Condition { get; set; }
+    public IReadOnlyList<string>? ImageUrls { get; set; }
+}
+
+public class AdminProductItemDto
+{
+    public int ProductId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public decimal Price { get; set; }
+    public string? Condition { get; set; }
+    public string SellerName { get; set; } = string.Empty;
+    public string SellerStudentId { get; set; } = string.Empty;
+    public string? MainImageUrl { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
 }
 
 public class ProductDetailDto

@@ -13,9 +13,19 @@ public class AiOptions
 
 public interface IAiReviewService
 {
-    Task<AiReviewResult> AnalyzeImageAsync(string imageUrl);
+    Task<AiReviewResult> AnalyzeImageAsync(string imageUrl, ProductAiContext? context = null);
     Task<AiReviewResult> AnalyzeTextAsync(string text);
     Task<AiReviewResult> ReviewProductAsync(string title, string description, List<string> imageUrls);
+    Task<string> GenerateProductDescriptionAsync(ProductAiContext context);
+}
+
+public class ProductAiContext
+{
+    public string? Title { get; set; }
+    public string? CategoryName { get; set; }
+    public string? Condition { get; set; }
+    public decimal? Price { get; set; }
+    public string? ImageUrl { get; set; }
 }
 
 public class AiReviewResult
@@ -37,36 +47,16 @@ public class MockAiReviewService : IAiReviewService
         _options = options.Value;
     }
 
-    public Task<AiReviewResult> AnalyzeImageAsync(string imageUrl)
+    public Task<AiReviewResult> AnalyzeImageAsync(string imageUrl, ProductAiContext? context = null)
     {
-        var tags = new List<string>();
-        var productTypes = new[] { "电子产品", "书籍教材", "服装服饰", "生活用品", "运动器材", "美妆护肤", "食品饮料", "学习用品" };
-        var conditions = new[] { "全新", "几乎全新", "轻微使用痕迹", "有磨损", "正常使用" };
-        
-        tags.Add(productTypes[_random.Next(productTypes.Length)]);
-        tags.Add(conditions[_random.Next(conditions.Length)]);
-        
-        if (_random.NextDouble() > 0.1)
-        {
-            tags.Add("图片清晰");
-        }
-        else
-        {
-            tags.Add("图片模糊");
-        }
-
+        var description = GenerateProductDescription(context ?? new ProductAiContext { ImageUrl = imageUrl });
         var result = new AiReviewResult
         {
-            Approved = _random.NextDouble() > 0.05,
-            Tags = tags,
-            Message = "图片分析完成",
-            GeneratedDescription = GenerateDescription(tags)
+            Approved = true,
+            Tags = BuildTags(context),
+            Message = "AI 审核通过",
+            GeneratedDescription = description,
         };
-
-        if (!result.Approved)
-        {
-            result.Issues.Add("图片内容不符合平台规定");
-        }
 
         return Task.FromResult(result);
     }
@@ -113,7 +103,11 @@ public class MockAiReviewService : IAiReviewService
 
         foreach (var url in imageUrls.Take(3))
         {
-            var imageResult = await AnalyzeImageAsync(url);
+            var imageResult = await AnalyzeImageAsync(url, new ProductAiContext
+            {
+                Title = title,
+                ImageUrl = url,
+            });
             allTags.AddRange(imageResult.Tags);
             descriptions.Add(imageResult.GeneratedDescription);
             if (!imageResult.Approved)
@@ -137,6 +131,45 @@ public class MockAiReviewService : IAiReviewService
         };
 
         return finalResult;
+    }
+
+    public Task<string> GenerateProductDescriptionAsync(ProductAiContext context) =>
+        Task.FromResult(GenerateProductDescription(context));
+
+    private static List<string> BuildTags(ProductAiContext? context)
+    {
+        var tags = new List<string>();
+        if (!string.IsNullOrWhiteSpace(context?.CategoryName))
+            tags.Add(context.CategoryName.Trim());
+        if (!string.IsNullOrWhiteSpace(context?.Condition))
+            tags.Add(context.Condition.Trim());
+        if (tags.Count == 0)
+            tags.Add("闲置好物");
+        tags.Add("图片清晰");
+        return tags;
+    }
+
+    private static string GenerateProductDescription(ProductAiContext? context)
+    {
+        context ??= new ProductAiContext();
+        var parts = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(context.Title))
+            parts.Add($"出售二手《{context.Title.Trim()}》");
+        else
+            parts.Add("出售闲置好物");
+
+        if (!string.IsNullOrWhiteSpace(context.CategoryName))
+            parts.Add($"分类：{context.CategoryName.Trim()}");
+
+        if (!string.IsNullOrWhiteSpace(context.Condition))
+            parts.Add($"成色：{context.Condition.Trim()}");
+
+        if (context.Price is > 0)
+            parts.Add($"标价 ¥{context.Price.Value:F2}");
+
+        parts.Add("校内面交，欢迎私信了解详情");
+        return string.Join("，", parts) + "。";
     }
 
     private string GenerateDescription(List<string> tags)

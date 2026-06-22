@@ -10,11 +10,15 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
     public Task<Order?> GetByIdAsync(int id, CancellationToken ct = default) =>
         db.Orders.AsNoTracking()
             .Include(o => o.Product)
+            .Include(o => o.Buyer)
+            .Include(o => o.Seller)
             .FirstOrDefaultAsync(o => o.OrderId == id, ct);
 
     public Task<Order?> GetByIdWithProductTrackedAsync(int id, CancellationToken ct = default) =>
         db.Orders
             .Include(o => o.Product)
+            .Include(o => o.Buyer)
+            .Include(o => o.Seller)
             .FirstOrDefaultAsync(o => o.OrderId == id, ct);
 
     public Task<Order?> GetByIdAndBuyerAsync(int orderId, int buyerId, CancellationToken ct = default) =>
@@ -27,7 +31,23 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
     {
         var q = db.Orders.AsNoTracking()
             .Include(o => o.Product)
-            .Where(o => o.BuyerId == userId || o.SellerId == userId);
+            .Include(o => o.Buyer)
+            .Include(o => o.Seller)
+            .Where(o =>
+                (o.BuyerId == userId && !o.BuyerHidden) ||
+                (o.SellerId == userId && !o.SellerHidden));
+        if (!string.IsNullOrWhiteSpace(status))
+            q = q.Where(o => o.Status == status);
+        return await q.OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Order>> ListAllAsync(string? status, CancellationToken ct = default)
+    {
+        var q = db.Orders.AsNoTracking()
+            .Include(o => o.Product)
+            .Include(o => o.Buyer)
+            .Include(o => o.Seller)
+            .AsQueryable();
         if (!string.IsNullOrWhiteSpace(status))
             q = q.Where(o => o.Status == status);
         return await q.OrderByDescending(o => o.CreatedAt).ToListAsync(ct);

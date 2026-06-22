@@ -63,7 +63,35 @@ public class MessageRepository(AppDbContext db) : IMessageRepository
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<List<(int UserId, string Username, string LastMessage, DateTime LastTime, int UnreadCount)>> GetConversationsAsync(int userId, CancellationToken ct = default)
+    public Task<int> GetPrivateUnreadCountAsync(int userId, CancellationToken ct = default) =>
+        db.Messages.CountAsync(
+            m => m.ReceiverId == userId && !m.IsRead && !m.Content.StartsWith("[交易]"),
+            ct);
+
+    public async Task<List<Message>> GetTradeNotificationsAsync(int userId, int limit = 30, CancellationToken ct = default) =>
+        await db.Messages
+            .Where(m => m.ReceiverId == userId && m.Content.StartsWith("[交易]"))
+            .Include(m => m.Sender)
+            .OrderByDescending(m => m.CreatedAt)
+            .Take(limit)
+            .ToListAsync(ct);
+
+    public async Task<int> GetTradeUnreadCountAsync(int userId, CancellationToken ct = default) =>
+        await db.Messages.CountAsync(
+            m => m.ReceiverId == userId && !m.IsRead && m.Content.StartsWith("[交易]"),
+            ct);
+
+    public async Task MarkTradeNotificationsReadAsync(int userId, CancellationToken ct = default)
+    {
+        var messages = await db.Messages
+            .Where(m => m.ReceiverId == userId && !m.IsRead && m.Content.StartsWith("[交易]"))
+            .ToListAsync(ct);
+        foreach (var msg in messages)
+            msg.IsRead = true;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<List<(int UserId, string Username, string? Avatar, string LastMessage, DateTime LastTime, int UnreadCount)>> GetConversationsAsync(int userId, CancellationToken ct = default)
     {
         var conversations = await db.Messages
             .Where(m => m.SenderId == userId || m.ReceiverId == userId)
@@ -73,22 +101,26 @@ public class MessageRepository(AppDbContext db) : IMessageRepository
                 UserId = g.Key,
                 LastMessage = g.OrderByDescending(m => m.CreatedAt).First().Content,
                 LastTime = g.Max(m => m.CreatedAt),
-                UnreadCount = g.Count(m => m.ReceiverId == userId && !m.IsRead)
+                UnreadCount = g.Count(m => m.ReceiverId == userId && !m.IsRead && !m.Content.StartsWith("[交易]"))
             })
             .ToListAsync(ct);
 
         var userIds = conversations.Select(c => c.UserId).Distinct().ToList();
         var users = await db.Users
             .Where(u => userIds.Contains(u.UserId))
-            .ToDictionaryAsync(u => u.UserId, u => u.Username, ct);
+            .ToDictionaryAsync(u => u.UserId, ct);
 
-        return conversations.Select(c => 
-            (
-                UserId: c.UserId, 
-                Username: users.GetValueOrDefault(c.UserId, "未知用户"),
+        return conversations.Select(c =>
+        {
+            var user = users.GetValueOrDefault(c.UserId);
+            return (
+                UserId: c.UserId,
+                Username: user?.Username ?? "未知用户",
+                Avatar: user?.Avatar,
                 LastMessage: c.LastMessage,
                 LastTime: c.LastTime,
                 UnreadCount: c.UnreadCount
-            )).ToList();
+            );
+        }).ToList();
     }
 }

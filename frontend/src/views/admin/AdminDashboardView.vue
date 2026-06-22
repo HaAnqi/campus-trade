@@ -80,6 +80,12 @@ onMounted(loadStats)
       <el-card class="mt" shadow="never">
         <h3 class="card-title">快捷操作</h3>
         <div class="quick-actions">
+          <el-button type="primary" @click="$router.push('/admin/products')">
+            商品审核
+          </el-button>
+          <el-button type="primary" @click="$router.push('/admin/orders')">
+            订单管理
+          </el-button>
           <el-button type="primary" @click="$router.push('/admin/categories')">
             分类管理
           </el-button>

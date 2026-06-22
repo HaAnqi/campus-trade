@@ -28,6 +28,9 @@ public class ReviewRepository(AppDbContext db) : IReviewRepository
 {
     public void Add(Review review) => db.Reviews.Add(review);
 
+    public Task<bool> ExistsAsync(int orderId, int reviewerId, CancellationToken ct = default) =>
+        db.Reviews.AnyAsync(r => r.OrderId == orderId && r.ReviewerId == reviewerId, ct);
+
     public async Task<IReadOnlyList<Review>> GetByUserAsync(int userId, CancellationToken ct = default) =>
         await db.Reviews
             .Include(r => r.Reviewer)

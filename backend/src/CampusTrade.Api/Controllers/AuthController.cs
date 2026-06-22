@@ -34,12 +34,29 @@ public class AuthController(AuthService authService) : ControllerBase
         return Ok(new { message = "密码已更新" });
     }
 
+    [HttpPost("send-change-password-code")]
+    [Authorize]
+    public async Task<IActionResult> SendChangePasswordCode(CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        await authService.SendChangePasswordCodeAsync(uid, ct);
+        return Ok(new { message = "验证码已发送（若未配置 SMTP 授权码，请查看后端控制台日志）" });
+    }
+
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req, CancellationToken ct)
     {
-        await authService.ForgotPasswordAsync(req, ct);
-        return Ok(new { message = "若学号与邮箱匹配，系统将发送重置指引（开发环境请查看服务端日志中的 token）" });
+        await authService.SendForgotPasswordCodeAsync(req, ct);
+        return Ok(new { message = "验证码已发送至您的邮箱" });
+    }
+
+    [HttpPost("reset-password-with-code")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ResetPasswordWithCode([FromBody] ResetPasswordWithCodeRequest req, CancellationToken ct)
+    {
+        await authService.ResetPasswordWithCodeAsync(req, ct);
+        return Ok(new { message = "密码已重置" });
     }
 
     [HttpPost("reset-password")]

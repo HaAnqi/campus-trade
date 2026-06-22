@@ -11,6 +11,22 @@ namespace CampusTrade.Api.Controllers;
 [Authorize]
 public class OrdersController(OrderService orders, ReviewService reviews) : ControllerBase
 {
+    [HttpGet("notifications/unread-count")]
+    public async Task<IActionResult> NotificationUnreadCount([FromQuery] DateTime? since, CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        var count = await orders.GetNotificationUnreadCountAsync(uid, since, ct);
+        return Ok(new { count });
+    }
+
+    [HttpGet("notifications")]
+    public async Task<IActionResult> Notifications(CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        var list = await orders.GetNotificationsAsync(uid, ct);
+        return Ok(list);
+    }
+
     [HttpGet]
     public async Task<IActionResult> List([FromQuery] string? status, CancellationToken ct)
     {
@@ -56,7 +72,23 @@ public class OrdersController(OrderService orders, ReviewService reviews) : Cont
     {
         var uid = UserContext.GetUserId(User);
         await orders.BuyerCompleteAsync(uid, id, ct);
-        return Ok(new { message = "交易已完成" });
+        return Ok(new { message = "已确认完成，等待对方确认后订单结束" });
+    }
+
+    [HttpPost("{id:int}/seller-complete")]
+    public async Task<IActionResult> SellerComplete(int id, CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        await orders.SellerCompleteAsync(uid, id, ct);
+        return Ok(new { message = "已确认完成，等待对方确认后订单结束" });
+    }
+
+    [HttpPost("{id:int}/hide")]
+    public async Task<IActionResult> Hide(int id, CancellationToken ct)
+    {
+        var uid = UserContext.GetUserId(User);
+        await orders.HideAsync(uid, id, ct);
+        return Ok(new { message = "订单已从列表移除" });
     }
 
     [HttpPost("{id:int}/review")]

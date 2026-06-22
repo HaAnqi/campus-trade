@@ -13,6 +13,11 @@ public class UserRepository(AppDbContext db) : IUserRepository
     public Task<User?> GetByUsernameAsync(string username, CancellationToken ct = default) =>
         db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.Username == username, ct);
 
+    public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default) =>
+        db.Users.AsNoTracking().FirstOrDefaultAsync(
+            x => x.Email != null && x.Email.ToLower() == email.ToLower(),
+            ct);
+
     public Task<User?> GetByStudentIdAsync(string studentId, CancellationToken ct = default) =>
         db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.StudentId == studentId, ct);
 

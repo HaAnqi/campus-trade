@@ -21,6 +21,10 @@ http.interceptors.response.use(
       localStorage.removeItem('access_token')
       localStorage.removeItem('auth_user')
     }
+    const status = err.response?.status
+    if (status === 502 || status === 503 || err.code === 'ECONNREFUSED' || err.message === 'Network Error') {
+      return Promise.reject(new Error('无法连接后端服务，请先在终端运行：cd backend/src/CampusTrade.Api && dotnet run'))
+    }
     const msg = err.response?.data?.message ?? err.message ?? '请求失败'
     return Promise.reject(new Error(typeof msg === 'string' ? msg : JSON.stringify(msg)))
   },

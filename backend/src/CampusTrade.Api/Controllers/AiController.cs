@@ -18,7 +18,7 @@ public class AiController(IAiReviewService aiService) : ControllerBase
             return BadRequest(new { message = "请提供图片URL" });
         }
 
-        var result = await aiService.AnalyzeImageAsync(request.ImageUrl);
+        var result = await aiService.AnalyzeImageAsync(request.ImageUrl, ToContext(request));
         return Ok(result);
     }
 
@@ -48,14 +48,38 @@ public class AiController(IAiReviewService aiService) : ControllerBase
     [HttpPost("generate/description")]
     public async Task<IActionResult> GenerateDescription([FromBody] DescriptionRequest request)
     {
-        var result = await aiService.AnalyzeImageAsync(request.ImageUrl ?? "");
-        return Ok(new { description = result.GeneratedDescription });
+        var description = await aiService.GenerateProductDescriptionAsync(ToContext(request));
+        return Ok(new { description });
     }
+
+    private static ProductAiContext ToContext(ImageAnalysisRequest request) =>
+        new()
+        {
+            Title = request.Title,
+            CategoryName = request.CategoryName,
+            Condition = request.Condition,
+            Price = request.Price,
+            ImageUrl = request.ImageUrl,
+        };
+
+    private static ProductAiContext ToContext(DescriptionRequest request) =>
+        new()
+        {
+            Title = request.Title,
+            CategoryName = request.CategoryName,
+            Condition = request.Condition,
+            Price = request.Price,
+            ImageUrl = request.ImageUrl,
+        };
 }
 
 public class ImageAnalysisRequest
 {
     public string? ImageUrl { get; set; }
+    public string? Title { get; set; }
+    public string? CategoryName { get; set; }
+    public string? Condition { get; set; }
+    public decimal? Price { get; set; }
 }
 
 public class TextAnalysisRequest
@@ -73,4 +97,8 @@ public class ProductReviewRequest
 public class DescriptionRequest
 {
     public string? ImageUrl { get; set; }
+    public string? Title { get; set; }
+    public string? CategoryName { get; set; }
+    public string? Condition { get; set; }
+    public decimal? Price { get; set; }
 }

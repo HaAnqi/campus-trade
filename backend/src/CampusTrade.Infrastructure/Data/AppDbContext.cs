@@ -80,10 +80,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             e.HasKey(x => x.ReviewId);
             e.HasIndex(x => new { x.OrderId, x.ReviewerId }).IsUnique();
-            e.Property(x => x.Rating).HasAnnotation("Range", new { Min = 1, Max = 5 });
             e.HasOne(x => x.Order).WithMany().HasForeignKey(x => x.OrderId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Reviewer).WithMany(x => x.ReviewsGiven).HasForeignKey(x => x.ReviewerId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Reviewee).WithMany(x => x.ReviewsReceived).HasForeignKey(x => x.RevieweeId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Address>(e =>
+        {
+            e.HasKey(x => x.AddressId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Message>(e =>

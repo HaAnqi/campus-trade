@@ -18,6 +18,8 @@ public class User
 
     public string? PasswordResetToken { get; set; }
     public DateTime? PasswordResetExpires { get; set; }
+    public string? PasswordChangeCode { get; set; }
+    public DateTime? PasswordChangeCodeExpires { get; set; }
 
     public ICollection<Product> Products { get; set; } = new List<Product>();
     public ICollection<Order> BuyerOrders { get; set; } = new List<Order>();

@@ -36,6 +36,32 @@ public class UploadController(IStorageService storageService) : ControllerBase
         return Ok(new { fileName, url });
     }
 
+    [HttpPost("avatar")]
+    public async Task<IActionResult> UploadAvatar([FromForm] IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { message = "请选择要上传的头像" });
+        }
+
+        var allowedExtensions = new[] { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+        var extension = Path.GetExtension(file.FileName).ToLower();
+        if (!allowedExtensions.Contains(extension))
+        {
+            return BadRequest(new { message = "只允许上传图片文件" });
+        }
+
+        if (file.Length > 5 * 1024 * 1024)
+        {
+            return BadRequest(new { message = "头像不能超过5MB" });
+        }
+
+        var fileName = await storageService.UploadAsync(file.OpenReadStream(), file.FileName, "avatars");
+        var url = storageService.GetFileUrl($"avatars/{fileName}");
+
+        return Ok(new { fileName, url });
+    }
+
     [HttpPost("images/batch")]
     public async Task<IActionResult> UploadImages([FromForm] List<IFormFile> files)
     {
@@ -66,5 +92,36 @@ public class UploadController(IStorageService storageService) : ControllerBase
         }
 
         return Ok(new { count = results.Count, items = results });
+    }
+
+    [HttpPost("files")]
+    public async Task<IActionResult> UploadFile([FromForm] IFormFile file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new { message = "请选择要上传的文件" });
+        }
+
+        var allowedExtensions = new[]
+        {
+            ".jpg", ".jpeg", ".png", ".gif", ".webp",
+            ".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx",
+            ".txt", ".zip", ".rar", ".7z",
+        };
+        var extension = Path.GetExtension(file.FileName).ToLower();
+        if (!allowedExtensions.Contains(extension))
+        {
+            return BadRequest(new { message = "不支持该文件类型" });
+        }
+
+        if (file.Length > 10 * 1024 * 1024)
+        {
+            return BadRequest(new { message = "文件大小不能超过10MB" });
+        }
+
+        var fileName = await storageService.UploadAsync(file.OpenReadStream(), file.FileName, "files");
+        var url = storageService.GetFileUrl($"files/{fileName}");
+
+        return Ok(new { fileName, url });
     }
 }

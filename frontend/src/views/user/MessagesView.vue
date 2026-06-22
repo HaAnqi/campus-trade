@@ -1,8 +1,33 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { User, Search, Paperclip } from '@element-plus/icons-vue'
-import { getConversations, getConversation, sendMessage, type MessageItem, type ConversationItem } from '@/api/messages'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import {
+  User,
+  Search,
+  MoreFilled,
+  CircleCheck,
+  Picture,
+  ChatDotRound,
+} from '@element-plus/icons-vue'
+import {
+  getConversations,
+  getConversation,
+  sendMessage,
+  markAsRead,
+  notifyMessagesRead,
+  type MessageItem,
+  type ConversationItem,
+} from '@/api/messages'
+import { uploadImage } from '@/api/upload'
+import { resolveMediaUrl } from '@/utils/media'
+import { parseApiDate } from '@/utils/date'
+import { getUserIdFromToken } from '@/utils/jwt'
+import { getMyProfile } from '@/api/users'
+import EmojiPicker from '@/components/common/EmojiPicker.vue'
 
+const route = useRoute()
+const router = useRouter()
 const conversations = ref<ConversationItem[]>([])
 const selectedUser = ref<ConversationItem | null>(null)
 const messages = ref<MessageItem[]>([])
@@ -10,8 +35,96 @@ const newMessage = ref('')
 const loading = ref(false)
 const searchQuery = ref('')
 const replyingTo = ref<MessageItem | null>(null)
+const showEmoji = ref(false)
+const imageInputRef = ref<HTMLInputElement | null>(null)
+const sending = ref(false)
 
-const currentUserId = parseInt(localStorage.getItem('auth_user') ? JSON.parse(localStorage.getItem('auth_user')!).userId.toString() : '0')
+const currentUserId = getUserIdFromToken()
+const currentUserAvatar = ref('')
+
+function loadCurrentUserAvatar() {
+  try {
+    const raw = localStorage.getItem('auth_user')
+    if (raw) {
+      const user = JSON.parse(raw) as { avatar?: string }
+      if (user.avatar) {
+        currentUserAvatar.value = resolveMediaUrl(user.avatar)
+        return
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+  currentUserAvatar.value = ''
+}
+
+async function refreshCurrentUserAvatar() {
+  loadCurrentUserAvatar()
+  if (!currentUserAvatar.value) {
+    try {
+      const profile = await getMyProfile()
+      if (profile.avatar) {
+        currentUserAvatar.value = resolveMediaUrl(profile.avatar)
+        try {
+          const raw = localStorage.getItem('auth_user')
+          if (raw) {
+            const user = JSON.parse(raw) as Record<string, unknown>
+            user.avatar = profile.avatar
+            localStorage.setItem('auth_user', JSON.stringify(user))
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+function getAvatarUrl(avatar: string | undefined | null) {
+  return avatar ? resolveMediaUrl(avatar) : ''
+}
+
+function getMessageAvatar(msg: MessageItem) {
+  if (isSelfMessage(msg)) return currentUserAvatar.value
+  return getAvatarUrl(msg.senderAvatar || selectedUser.value?.avatar)
+}
+
+const totalUnread = computed(() =>
+  conversations.value.reduce((sum, c) => sum + c.unreadCount, 0),
+)
+
+const filteredConversations = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return conversations.value
+  return conversations.value.filter(
+    (c) =>
+      c.username.toLowerCase().includes(q) ||
+      c.lastMessage.toLowerCase().includes(q),
+  )
+})
+
+function isImageMessage(content: string) {
+  return content.startsWith('[img]')
+}
+
+function getMessageImageUrl(content: string) {
+  return resolveMediaUrl(content.replace('[img]', ''))
+}
+
+function isFileMessage(content: string) {
+  return content.startsWith('[file]')
+}
+
+function getFileLabel(content: string) {
+  return content.replace('[file]', '').replace(/\s*\([^)]+\)$/, '')
+}
+
+function getFileUrl(content: string) {
+  const match = content.match(/\((\/uploads[^)]+|https?:\/\/[^)]+)\)/)
+  return match ? resolveMediaUrl(match[1]) : '#'
+}
 
 async function loadConversations() {
   loading.value = true
@@ -29,6 +142,10 @@ async function selectConversation(user: ConversationItem) {
   loading.value = true
   try {
     messages.value = await getConversation(user.userId)
+    await markAsRead(user.userId)
+    user.unreadCount = 0
+    await loadConversations()
+    notifyMessagesRead()
   } catch (err) {
     console.error('加载消息失败', err)
   } finally {
@@ -36,20 +153,60 @@ async function selectConversation(user: ConversationItem) {
   }
 }
 
-async function handleSend() {
-  if (!newMessage.value.trim() || !selectedUser.value) return
+function goToUserProfile() {
+  if (!selectedUser.value) return
+  router.push({ name: 'user-shop', params: { id: String(selectedUser.value.userId) } })
+}
+
+async function handleSend(content?: string) {
+  const text = (content ?? newMessage.value).trim()
+  if (!text || !selectedUser.value || sending.value) return
+  sending.value = true
   try {
-    await sendMessage(selectedUser.value.userId, newMessage.value.trim())
+    await sendMessage(selectedUser.value.userId, text)
     newMessage.value = ''
     replyingTo.value = null
+    showEmoji.value = false
     await selectConversation(selectedUser.value)
+    await loadConversations()
   } catch (err) {
-    console.error('发送消息失败', err)
+    ElMessage.error(err instanceof Error ? err.message : '发送消息失败')
+  } finally {
+    sending.value = false
+  }
+}
+
+function appendEmoji(emoji: string) {
+  newMessage.value += emoji
+  showEmoji.value = false
+}
+
+async function handleImageUpload(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file || !selectedUser.value) return
+  sending.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', file)
+    const result = await uploadImage(formData)
+    if (!result.url) {
+      throw new Error('上传成功但未返回图片地址')
+    }
+    await sendMessage(selectedUser.value.userId, `[img]${result.url}`)
+    await selectConversation(selectedUser.value)
+    await loadConversations()
+    ElMessage.success('图片已发送')
+  } catch (err) {
+    ElMessage.error(err instanceof Error ? err.message : '图片发送失败')
+  } finally {
+    sending.value = false
+    input.value = ''
   }
 }
 
 function formatTime(time: string) {
-  const date = new Date(time)
+  const date = parseApiDate(time)
   const now = new Date()
   const diff = now.getTime() - date.getTime()
   const days = Math.floor(diff / (1000 * 60 * 60 * 24))
@@ -73,7 +230,20 @@ function cancelReply() {
   replyingTo.value = null
 }
 
-onMounted(loadConversations)
+onMounted(async () => {
+  await refreshCurrentUserAvatar()
+  window.addEventListener('profile-updated', loadCurrentUserAvatar)
+  await loadConversations()
+  const targetId = route.query.userId
+  if (targetId) {
+    const user = conversations.value.find((c) => c.userId === Number(targetId))
+    if (user) await selectConversation(user)
+  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('profile-updated', loadCurrentUserAvatar)
+})
 </script>
 
 <template>
@@ -83,14 +253,14 @@ onMounted(loadConversations)
         <div class="panel-header">
           <div class="header-left">
             <div class="header-icon-wrapper">
-              <User class="header-icon" />
+              <el-icon class="header-icon"><User /></el-icon>
             </div>
             <h2 class="header-title">私信</h2>
-            <span class="conversation-count">{{ conversations.length }}</span>
+            <span v-if="totalUnread > 0" class="conversation-count">{{ totalUnread }}</span>
           </div>
           <div class="header-actions">
             <button class="action-btn search-btn" title="搜索">
-              <Search class="action-icon" />
+              <el-icon class="action-icon"><Search /></el-icon>
             </button>
             <button class="action-btn" title="更多">
               <svg class="action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -103,7 +273,7 @@ onMounted(loadConversations)
         </div>
 
         <div class="search-bar">
-          <Search class="search-icon" />
+          <el-icon class="search-icon"><Search /></el-icon>
           <input
             v-model="searchQuery"
             type="text"
@@ -117,22 +287,28 @@ onMounted(loadConversations)
           <div v-if="loading" class="loading-state">
             <el-skeleton animated :rows="3" />
           </div>
-          <div v-else-if="conversations.length === 0" class="empty-state">
+          <div v-else-if="filteredConversations.length === 0" class="empty-state">
             <div class="empty-icon-wrapper">
-              <MessageCircle class="empty-icon" />
+              <el-icon class="empty-icon"><Search /></el-icon>
             </div>
-            <p class="empty-title">暂无消息</p>
-            <p class="empty-desc">开始与其他用户交流吧</p>
+            <p class="empty-title">{{ searchQuery.trim() ? '未找到相关会话' : '暂无消息' }}</p>
+            <p class="empty-desc">{{ searchQuery.trim() ? '换个关键词试试' : '开始与其他用户交流吧' }}</p>
           </div>
           <div
-            v-for="conv in conversations"
+            v-for="conv in filteredConversations"
             :key="conv.userId"
             :class="['conversation-item', { active: selectedUser?.userId === conv.userId }]"
             @click="selectConversation(conv)"
           >
             <div class="avatar-wrapper">
               <div class="avatar">
-                <User class="avatar-icon" />
+                <img
+                  v-if="getAvatarUrl(conv.avatar)"
+                  :src="getAvatarUrl(conv.avatar)"
+                  :alt="conv.username"
+                  class="avatar-img"
+                />
+                <el-icon v-else class="avatar-icon"><User /></el-icon>
               </div>
               <div class="online-status"></div>
               <el-badge 
@@ -162,7 +338,7 @@ onMounted(loadConversations)
         <div v-if="!selectedUser" class="chat-empty-state">
           <div class="empty-illustration">
             <div class="illustration-bg"></div>
-            <MessageCircle class="illustration-icon" />
+            <ChatDotRound class="illustration-icon" />
           </div>
           <h3 class="empty-title">选择一个会话</h3>
           <p class="empty-desc">点击左侧会话开始聊天</p>
@@ -172,7 +348,13 @@ onMounted(loadConversations)
             <div class="header-left">
               <div class="avatar-wrapper">
                 <div class="avatar large">
-                  <User class="avatar-icon" />
+                  <img
+                    v-if="getAvatarUrl(selectedUser.avatar)"
+                    :src="getAvatarUrl(selectedUser.avatar)"
+                    :alt="selectedUser.username"
+                    class="avatar-img"
+                  />
+                  <el-icon v-else class="avatar-icon"><User /></el-icon>
                 </div>
                 <div class="online-status"></div>
               </div>
@@ -182,14 +364,8 @@ onMounted(loadConversations)
               </div>
             </div>
             <div class="header-actions">
-              <button class="action-btn" title="语音通话">
-                <Phone class="action-icon" />
-              </button>
-              <button class="action-btn" title="视频通话">
-                <Video class="action-icon" />
-              </button>
-              <button class="action-btn" title="更多选项">
-                <MoreVertical class="action-icon" />
+              <button class="action-btn" title="查看对方主页" @click="goToUserProfile">
+                <el-icon class="action-icon"><MoreFilled /></el-icon>
               </button>
             </div>
           </div>
@@ -200,7 +376,7 @@ onMounted(loadConversations)
             </div>
             <div v-else-if="messages.length === 0" class="empty-chat">
               <div class="start-chat">
-                <MessageCircle class="start-icon" />
+                <ChatDotRound class="start-icon" />
                 <p>开始与 {{ selectedUser.username }} 聊天吧</p>
               </div>
             </div>
@@ -212,7 +388,13 @@ onMounted(loadConversations)
               >
                 <div class="message-avatar">
                   <div class="avatar">
-                    <User class="avatar-icon" />
+                    <img
+                      v-if="getMessageAvatar(msg)"
+                      :src="getMessageAvatar(msg)"
+                      :alt="isSelfMessage(msg) ? '我' : selectedUser?.username"
+                      class="avatar-img"
+                    />
+                    <el-icon v-else class="avatar-icon"><User /></el-icon>
                   </div>
                 </div>
                 <div class="message-content-wrapper">
@@ -220,14 +402,29 @@ onMounted(loadConversations)
                     :class="['message-bubble', { self: isSelfMessage(msg) }]"
                     @contextmenu.prevent="replyingTo = msg"
                   >
-                    <div class="message-header" v-if="!isSelfMessage(msg)">
+                    <div v-if="!isSelfMessage(msg)" class="message-header">
                       <span class="sender-name">{{ selectedUser.username }}</span>
                     </div>
-                    <p class="message-text">{{ msg.content }}</p>
+                    <img
+                      v-if="isImageMessage(msg.content)"
+                      :src="getMessageImageUrl(msg.content)"
+                      alt="图片消息"
+                      class="message-image"
+                    />
+                    <a
+                      v-else-if="isFileMessage(msg.content)"
+                      :href="getFileUrl(msg.content)"
+                      target="_blank"
+                      rel="noopener"
+                      class="message-file"
+                    >
+                      📎 {{ getFileLabel(msg.content) }}
+                    </a>
+                    <p v-else class="message-text">{{ msg.content }}</p>
                     <div class="message-footer">
                       <span class="message-time">{{ formatTime(msg.createdAt) }}</span>
                       <div v-if="isSelfMessage(msg)" class="message-status">
-                        <CheckCheck class="status-icon" />
+                        <CircleCheck class="status-icon" />
                       </div>
                     </div>
                   </div>
@@ -247,30 +444,19 @@ onMounted(loadConversations)
           </div>
 
           <div class="chat-input-area">
+            <input ref="imageInputRef" type="file" accept="image/*" hidden @change="handleImageUpload" />
             <div class="input-tools">
-              <button class="tool-btn" title="图片">
-                <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-                  <circle cx="8.5" cy="8.5" r="1.5"/>
-                  <polyline points="21 15 16 10 5 21"/>
-                </svg>
+              <button class="tool-btn" title="图片" type="button" @click="imageInputRef?.click()">
+                <el-icon class="tool-icon"><Picture /></el-icon>
               </button>
-              <button class="tool-btn" title="文件">
-                <Paperclip class="tool-icon" />
-              </button>
-              <button class="tool-btn" title="表情">
-                <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="10"/>
-                  <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
-                  <circle cx="9" cy="9" r="1"/>
-                  <circle cx="15" cy="9" r="1"/>
-                </svg>
-              </button>
-              <button class="tool-btn" title="语音">
-                <svg class="tool-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M12 19V5l7 7-7 7" />
-                </svg>
-              </button>
+              <el-popover v-model:visible="showEmoji" placement="top" :width="296" trigger="click">
+                <template #reference>
+                  <button class="tool-btn emoji-tool-btn" title="表情" type="button">
+                    <span class="emoji-trigger">😊</span>
+                  </button>
+                </template>
+                <EmojiPicker @pick="appendEmoji" />
+              </el-popover>
             </div>
             <div class="input-wrapper">
               <div class="input-glow"></div>
@@ -278,12 +464,13 @@ onMounted(loadConversations)
                 v-model="newMessage"
                 placeholder="输入消息..."
                 class="message-input"
-                @keyup.enter="handleSend"
+                @keyup.enter="handleSend()"
               />
               <el-button
                 type="primary"
                 class="send-btn"
-                @click="handleSend"
+                :loading="sending"
+                @click="handleSend()"
                 :disabled="!newMessage.trim()"
               >
                 发送
@@ -419,6 +606,8 @@ onMounted(loadConversations)
   background: linear-gradient(135deg, rgba(24, 144, 255, 0.1), rgba(118, 75, 162, 0.1));
   opacity: 0;
   transition: opacity 0.3s ease;
+  pointer-events: none;
+  z-index: 0;
 }
 
 .search-bar:focus-within .search-glow {
@@ -428,18 +617,23 @@ onMounted(loadConversations)
 .search-icon {
   font-size: 16px;
   color: var(--ct-text-placeholder);
+  flex-shrink: 0;
+  position: relative;
+  z-index: 1;
 }
 
 .search-input {
   flex: 1;
-  background: rgba(17, 24, 39, 0.8);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(139, 92, 246, 0.2);
   border-radius: 14px;
   padding: 12px 16px;
-  color: var(--ct-text-primary);
+  color: #334155;
   font-size: 14px;
   outline: none;
   transition: all 0.3s ease;
+  position: relative;
+  z-index: 1;
 }
 
 .search-input:focus {
@@ -478,6 +672,15 @@ onMounted(loadConversations)
   align-items: center;
   justify-content: center;
   margin-bottom: 20px;
+}
+
+.empty-icon,
+.illustration-icon,
+.start-icon,
+.action-icon {
+  width: 1em;
+  height: 1em;
+  flex-shrink: 0;
 }
 
 .empty-icon {
@@ -543,6 +746,13 @@ onMounted(loadConversations)
 .avatar-icon {
   font-size: 24px;
   color: white;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
 }
 
 .online-status {
@@ -780,6 +990,42 @@ onMounted(loadConversations)
   color: var(--ct-text-primary);
 }
 
+.message-image {
+  max-width: 200px;
+  max-height: 200px;
+  border-radius: 10px;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.message-file {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: #6366f1;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.message-file:hover {
+  text-decoration: underline;
+}
+
+.tool-icon {
+  width: 20px;
+  height: 20px;
+  font-size: 18px;
+}
+
+.messages-page :deep(.avatar-icon),
+.messages-page :deep(.header-icon),
+.messages-page :deep(.action-icon),
+.messages-page :deep(.start-icon),
+.messages-page :deep(.illustration-icon),
+.messages-page :deep(.empty-icon) {
+  width: 1em;
+  height: 1em;
+}
+
 .message-bubble.self .message-text {
   color: white;
 }
@@ -893,6 +1139,15 @@ onMounted(loadConversations)
 .tool-icon {
   font-size: 18px;
   color: var(--ct-text-secondary);
+}
+
+.emoji-trigger {
+  font-size: 20px;
+  line-height: 1;
+}
+
+.emoji-tool-btn:hover {
+  background: rgba(251, 191, 36, 0.2);
 }
 
 .input-wrapper {
