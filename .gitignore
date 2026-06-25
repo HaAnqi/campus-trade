@@ -17,6 +17,9 @@
 .env.*.local
 appsettings.Development.json
 
+# 本地上传文件
+backend/src/CampusTrade.Api/wwwroot/uploads/
+
 # IDE
 .idea/
 .vscode/*
