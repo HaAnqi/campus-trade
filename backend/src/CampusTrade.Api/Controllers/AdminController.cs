@@ -2,6 +2,8 @@ using CampusTrade.Application.Abstractions;
 using CampusTrade.Application.Admin;
 using CampusTrade.Application.Catalog;
 using CampusTrade.Application.Orders;
+using CampusTrade.Application.Support;
+using CampusTrade.Api.Auth;
 using CampusTrade.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,18 +17,33 @@ public class AdminController(
     IAdminStatsRepository stats,
     ProductService products,
     OrderService orders,
+    SupportTicketService supportTickets,
     IReviewSettingsService reviewSettings) : ControllerBase
 {
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard(CancellationToken ct)
     {
         var dto = await stats.GetAsync(ct);
+        var a = dto.Analytics;
         return Ok(new
         {
             userCount = dto.UserCount,
             pendingProducts = dto.PendingReviewProducts,
             pendingOrders = dto.PendingConfirmOrders,
             productCount = dto.ProductTotal,
+            analytics = new
+            {
+                ordersByStatus = a.OrdersByStatus,
+                productsByStatus = a.ProductsByStatus,
+                supportTicketsByStatus = a.SupportTicketsByStatus,
+                wantedPostsByStatus = a.WantedPostsByStatus,
+                ordersLast7Days = a.OrdersLast7Days,
+                completedOrders = a.CompletedOrders,
+                cancelledOrders = a.CancelledOrders,
+                completedTradeAmount = a.CompletedTradeAmount,
+                openWantedPosts = a.OpenWantedPosts,
+                pendingSupportTickets = a.PendingSupportTickets,
+            },
         });
     }
 
@@ -63,12 +80,35 @@ public class AdminController(
         Ok(await orders.ListAllAsync(status, ct));
 
     [HttpGet("settings/review")]
-    public IActionResult GetReviewSettings() => Ok(reviewSettings.Get());
+    public async Task<IActionResult> GetReviewSettings(CancellationToken ct) =>
+        Ok(await reviewSettings.GetAsync(ct));
 
     [HttpPut("settings/review")]
-    public IActionResult UpdateReviewSettings([FromBody] ReviewSettingsDto dto)
+    public async Task<IActionResult> UpdateReviewSettings([FromBody] ReviewSettingsDto dto, CancellationToken ct)
     {
-        reviewSettings.SetAutoApprove(dto.AutoApprove);
+        await reviewSettings.SetAutoApproveAsync(dto.AutoApprove, ct);
         return Ok(new { message = "设置已保存" });
+    }
+
+    [HttpGet("support/tickets")]
+    public async Task<IActionResult> ListSupportTickets(
+        [FromQuery] string? status,
+        [FromQuery] string? category,
+        CancellationToken ct) =>
+        Ok(await supportTickets.ListAdminAsync(status, category, ct));
+
+    [HttpGet("support/tickets/pending-count")]
+    public async Task<IActionResult> PendingSupportCount(CancellationToken ct) =>
+        Ok(new { count = await supportTickets.CountPendingAsync(ct) });
+
+    [HttpPost("support/tickets/{id:int}/process")]
+    public async Task<IActionResult> ProcessSupportTicket(
+        int id,
+        [FromBody] AdminProcessTicketRequest req,
+        CancellationToken ct)
+    {
+        var adminId = UserContext.GetUserId(User);
+        await supportTickets.ProcessAsync(adminId, id, req, ct);
+        return Ok(new { message = "工单已更新，已通知提交用户" });
     }
 }

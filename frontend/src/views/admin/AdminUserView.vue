@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { Delete, User } from '@element-plus/icons-vue'
 import { listUsers, updateUserStatus, deleteUser, type UserItem } from '@/api/admin'
+import { formatApiDateTime } from '@/utils/date'
 
 const users = ref<UserItem[]>([])
 const loading = ref(false)
@@ -47,7 +48,7 @@ onMounted(loadUsers)
 
 <template>
   <div class="ct-page">
-    <el-card shadow="never" class="page-header">
+    <el-card shadow="never" class="page-header admin-page-header">
       <div class="header-title">
         <h2>用户管理</h2>
       </div>
@@ -105,7 +106,7 @@ onMounted(loadUsers)
         </el-table-column>
         <el-table-column prop="createdAt" label="创建时间">
           <template #default="scope">
-            {{ new Date(scope.row.createdAt).toLocaleString() }}
+            {{ formatApiDateTime(scope.row.createdAt) }}
           </template>
         </el-table-column>
         <el-table-column label="操作" width="80">

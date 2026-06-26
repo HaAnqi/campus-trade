@@ -33,6 +33,9 @@ public static class DependencyInjection
         services.AddScoped<IBannerRepository, BannerRepository>();
         services.AddScoped<IMessageRepository, MessageRepository>();
         services.AddScoped<IAddressRepository, AddressRepository>();
+        services.AddScoped<IWantedRepository, WantedRepository>();
+        services.AddScoped<ISupportTicketRepository, SupportTicketRepository>();
+        services.AddScoped<IAppSettingsRepository, AppSettingsRepository>();
         
         services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
         services.AddScoped<IStorageService, LocalStorageService>();

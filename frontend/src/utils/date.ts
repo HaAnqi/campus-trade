@@ -31,3 +31,11 @@ export function formatApiTime(value: string): string {
     minute: '2-digit',
   })
 }
+
+export function formatApiDate(value: string): string {
+  return formatApiDateTime(value, {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  })
+}

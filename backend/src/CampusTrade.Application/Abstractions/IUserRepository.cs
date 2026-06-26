@@ -12,6 +12,7 @@ public interface IUserRepository
     Task<User?> GetByPasswordResetTokenAsync(string token, CancellationToken ct = default);
     Task<IReadOnlyList<User>> ListAsync(string? role, bool? isActive, CancellationToken ct = default);
     Task UpdateStatusAsync(int id, bool isActive, CancellationToken ct = default);
+    Task TouchLastActiveAsync(int userId, CancellationToken ct = default);
     Task DeleteAsync(int id, CancellationToken ct = default);
     void Add(User user);
 }

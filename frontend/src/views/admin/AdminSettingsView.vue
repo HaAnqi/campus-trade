@@ -10,7 +10,7 @@ interface ReviewSettings {
 }
 
 const settings = ref<ReviewSettings>({
-  autoApprove: true
+  autoApprove: false
 })
 const loading = ref(false)
 
@@ -18,7 +18,10 @@ async function loadSettings() {
   loading.value = true
   try {
     const res = await http.get('/admin/settings/review')
-    settings.value = res.data
+    const data = res.data as Record<string, unknown>
+    settings.value = {
+      autoApprove: Boolean(data.autoApprove ?? data.AutoApprove ?? false),
+    }
   } catch (err: any) {
     ElMessage.error(err.message || '加载设置失败')
   } finally {
@@ -44,7 +47,7 @@ onMounted(loadSettings)
 <template>
   <div class="ct-page">
     <el-card shadow="never">
-      <div class="card-header">
+      <div class="card-header admin-page-header">
         <h2 class="title">
           <el-icon class="icon"><Setting /></el-icon>
           系统设置
@@ -66,10 +69,12 @@ onMounted(loadSettings)
           <el-form-item label="商品自动审核">
             <div class="setting-item">
               <span class="setting-desc">开启后，用户发布的商品将自动上架，无需人工审核</span>
-              <el-switch 
-                v-model="settings.autoApprove" 
-                active-text="开启" 
+              <el-switch
+                v-model="settings.autoApprove"
+                active-text="开启"
                 inactive-text="关闭"
+                active-color="#4f46e5"
+                inactive-color="#cbd5e1"
                 @change="saveSettings"
               />
             </div>

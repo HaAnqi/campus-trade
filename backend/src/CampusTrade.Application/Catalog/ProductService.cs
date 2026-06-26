@@ -37,24 +37,25 @@ public class ProductService(
             throw new AppException("标题与描述不能为空");
         if (req.Price < 0 || req.Quantity < 1)
             throw new AppException("价格或数量不合法");
+        var campus = req.Campus?.Trim() ?? "";
+        if (!DomainConstants.Campus.All.Contains(campus))
+            throw new AppException("请选择发布校区");
 
         var imageList = (req.ImageUrls ?? Array.Empty<string>())
             .Where(u => !string.IsNullOrWhiteSpace(u))
             .Select(u => u.Trim())
             .ToList();
 
-        var aiApproved = true;
         if (imageList.Count > 0)
         {
-            var aiResult = await aiReview.ReviewProductAsync(
+            await aiReview.ReviewProductAsync(
                 req.Title.Trim(),
                 req.Description.Trim(),
                 imageList);
-            aiApproved = aiResult.Approved;
         }
 
-        // 默认开启自动审核：AI 通过或全局自动上架开关开启时直接上架
-        var status = reviewSettings.AutoApprove || aiApproved
+        var autoApprove = await reviewSettings.GetAutoApproveAsync(ct);
+        var status = autoApprove
             ? DomainConstants.ProductStatus.OnShelf
             : DomainConstants.ProductStatus.PendingReview;
 
@@ -67,6 +68,8 @@ public class ProductService(
             Price = req.Price,
             Quantity = req.Quantity,
             Condition = req.Condition,
+            Campus = campus,
+            PreferredTradeLocation = NormalizeTradeLocation(req.PreferredTradeLocation),
             Status = status,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
@@ -145,6 +148,15 @@ public class ProductService(
             p.CategoryId = req.CategoryId.Value;
         if (req.Condition != null)
             p.Condition = req.Condition;
+        if (req.Campus != null)
+        {
+            var campus = req.Campus.Trim();
+            if (!DomainConstants.Campus.All.Contains(campus))
+                throw new AppException("校区无效");
+            p.Campus = campus;
+        }
+        if (req.PreferredTradeLocation != null)
+            p.PreferredTradeLocation = NormalizeTradeLocation(req.PreferredTradeLocation);
 
         if (req.ImageUrls != null)
         {
@@ -166,9 +178,12 @@ public class ProductService(
         }
 
         if (p.Status == DomainConstants.ProductStatus.OffShelf)
-            p.Status = reviewSettings.AutoApprove
+        {
+            var autoApprove = await reviewSettings.GetAutoApproveAsync(ct);
+            p.Status = autoApprove
                 ? DomainConstants.ProductStatus.OnShelf
                 : DomainConstants.ProductStatus.PendingReview;
+        }
 
         p.UpdatedAt = DateTime.UtcNow;
         await unitOfWork.SaveChangesAsync(ct);
@@ -242,10 +257,15 @@ public class ProductService(
             Price = p.Price,
             Quantity = p.Quantity,
             Condition = p.Condition,
+            Campus = p.Campus,
+            PreferredTradeLocation = p.PreferredTradeLocation,
             Status = p.Status,
             Views = p.Views,
             ImageUrls = imgs,
             CreatedAt = p.CreatedAt,
         };
     }
+
+    private static string? NormalizeTradeLocation(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

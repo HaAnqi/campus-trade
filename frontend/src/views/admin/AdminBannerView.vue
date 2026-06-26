@@ -8,6 +8,7 @@ import {
   deleteBanner,
   type BannerItem,
 } from '@/api/admin'
+import { formatApiDateTime } from '@/utils/date'
 
 const banners = ref<BannerItem[]>([])
 const loading = ref(false)
@@ -81,7 +82,7 @@ onMounted(loadBanners)
 
 <template>
   <div class="ct-page">
-    <el-card shadow="never" class="page-header">
+    <el-card shadow="never" class="page-header admin-page-header">
       <div class="header-title">
         <h2>轮播图管理</h2>
         <el-button type="primary" :icon="Plus" @click="openAddModal">添加轮播图</el-button>
@@ -114,7 +115,7 @@ onMounted(loadBanners)
         </el-table-column>
         <el-table-column prop="createdAt" label="创建时间">
           <template #default="scope">
-            {{ new Date(scope.row.createdAt).toLocaleString() }}
+            {{ formatApiDateTime(scope.row.createdAt) }}
           </template>
         </el-table-column>
         <el-table-column label="操作" width="160">

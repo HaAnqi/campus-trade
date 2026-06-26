@@ -8,6 +8,9 @@ public class CreateOrderRequest
     public DateTime? TradeTime { get; set; }
     public string? Remark { get; set; }
     public string? PaymentMethod { get; set; }
+    public string? ContactQq { get; set; }
+    public string? ContactWeChat { get; set; }
+    public string? ContactPhone { get; set; }
 }
 
 public class OrderListItemDto
@@ -51,6 +54,10 @@ public class OrderDetailDto
     public bool SellerCompleteConfirmed { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public bool HasReviewed { get; set; }
+    public string? ContactQq { get; set; }
+    public string? ContactWeChat { get; set; }
+    public string? ContactPhone { get; set; }
 }
 
 public class OrderNotificationDto

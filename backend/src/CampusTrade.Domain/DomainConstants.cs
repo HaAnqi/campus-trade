@@ -36,4 +36,44 @@ public static class DomainConstants
         public const string Alipay = "Alipay";
         public const string WeChatPay = "WeChatPay";
     }
+
+    public static class Campus
+    {
+        public const string Weijin = "天津大学卫津路校区";
+        public const string Beiyangyuan = "天津大学北洋园校区";
+
+        public static readonly string[] All = [Weijin, Beiyangyuan];
+    }
+
+    public static class WantedPostStatus
+    {
+        public const string Open = "Open";
+        public const string Closed = "Closed";
+        public const string Fulfilled = "Fulfilled";
+    }
+
+    public static class WantedQuoteStatus
+    {
+        public const string Pending = "Pending";
+        public const string Accepted = "Accepted";
+        public const string Rejected = "Rejected";
+    }
+
+    public static class SupportTicketCategory
+    {
+        public const string Suggestion = "Suggestion";
+        public const string PlatformUpdate = "PlatformUpdate";
+        public const string TransactionIssue = "TransactionIssue";
+        public const string Appeal = "Appeal";
+
+        public static readonly string[] All = [Suggestion, PlatformUpdate, TransactionIssue, Appeal];
+    }
+
+    public static class SupportTicketStatus
+    {
+        public const string Pending = "Pending";
+        public const string Processing = "Processing";
+        public const string Resolved = "Resolved";
+        public const string Rejected = "Rejected";
+    }
 }

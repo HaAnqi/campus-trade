@@ -66,4 +66,18 @@ public class ReviewService(IOrderRepository orders, IUserRepository users, IUnit
             CreatedAt = r.CreatedAt,
         }).ToList();
     }
+
+    public async Task<IReadOnlyList<ProductReviewDto>> GetByProductAsync(int productId, CancellationToken ct = default)
+    {
+        var reviews = await unitOfWork.Reviews.GetByProductAsync(productId, ct);
+        return reviews.Select(r => new ProductReviewDto
+        {
+            ReviewId = r.ReviewId,
+            OrderId = r.OrderId,
+            ReviewerName = r.Reviewer?.Username ?? "",
+            Rating = r.Rating,
+            Content = r.Content,
+            CreatedAt = r.CreatedAt,
+        }).ToList();
+    }
 }

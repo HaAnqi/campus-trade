@@ -3,12 +3,13 @@ import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { List, Message, ShoppingCart } from '@element-plus/icons-vue'
-import { getProductDetail } from '@/api/products'
+import { getProductDetail, getProductReviews, type ProductReview } from '@/api/products'
 import { toggleFavorite, checkFavorite } from '@/api/favorites'
 import { getComments, createComment, type CommentItem } from '@/api/comments'
 import { createOrder } from '@/api/orders'
 import EmojiPicker from '@/components/common/EmojiPicker.vue'
 import { resolveMediaUrl } from '@/utils/media'
+import { formatApiDateTime } from '@/utils/date'
 
 const route = useRoute()
 const router = useRouter()
@@ -25,6 +26,8 @@ interface ProductDetail {
   quantity: number
   status: string
   views: number
+  campus?: string
+  preferredTradeLocation?: string
   imageUrls: string[]
 }
 
@@ -32,10 +35,11 @@ const product = ref<ProductDetail | null>(null)
 const currentImageIndex = ref(0)
 const isFavorited = ref(false)
 const comments = ref<CommentItem[]>([])
+const productReviews = ref<ProductReview[]>([])
 const newComment = ref('')
 const replyCommentId = ref<number | null>(null)
 const replyContent = ref('')
-const loading = ref(false)
+const loading = ref(true)
 const showOrderDialog = ref(false)
 const orderSubmitting = ref(false)
 const orderForm = ref({
@@ -44,6 +48,9 @@ const orderForm = ref({
   tradeTime: '',
   remark: '',
   paymentMethod: 'Offline' as string,
+  contactQq: '',
+  contactWeChat: '',
+  contactPhone: '',
 })
 const showCommentEmoji = ref(false)
 const showReplyEmoji = ref(false)
@@ -64,6 +71,11 @@ async function loadProduct() {
       isFavorited.value = res.isFavorited
     }
     await loadComments()
+    try {
+      productReviews.value = await getProductReviews(id.value)
+    } catch {
+      productReviews.value = []
+    }
   } catch (err) {
     console.error('加载商品失败', err)
   } finally {
@@ -140,6 +152,9 @@ function openOrderDialog() {
     tradeTime: '',
     remark: '',
     paymentMethod: 'Offline',
+    contactQq: '',
+    contactWeChat: '',
+    contactPhone: '',
   }
   showOrderDialog.value = true
 }
@@ -158,6 +173,9 @@ async function submitOrder() {
       tradeTime: orderForm.value.tradeTime || undefined,
       remark: orderForm.value.remark || undefined,
       paymentMethod: orderForm.value.paymentMethod,
+      contactQq: orderForm.value.contactQq.trim() || undefined,
+      contactWeChat: orderForm.value.contactWeChat.trim() || undefined,
+      contactPhone: orderForm.value.contactPhone.trim() || undefined,
     })
     ElMessage.success('下单成功，等待卖家确认')
     showOrderDialog.value = false
@@ -221,6 +239,14 @@ onMounted(loadProduct)
               <span>库存: {{ product.quantity }}</span>
               <span>浏览: {{ product.views }}次</span>
             </div>
+            <div class="trade-info">
+              <el-tag type="info" effect="plain" class="campus-tag">
+                {{ product.campus || '校区未填写' }}
+              </el-tag>
+              <el-tag v-if="product.preferredTradeLocation" type="success" effect="plain" class="location-tag">
+                倾向交易：{{ product.preferredTradeLocation }}
+              </el-tag>
+            </div>
             <div class="seller-info">
               <div class="seller-label">卖家信息</div>
               <div class="seller-detail">
@@ -255,6 +281,21 @@ onMounted(loadProduct)
       </el-card>
 
       <el-card v-if="product" class="mt" shadow="never">
+        <h3 class="sub">交易评价</h3>
+        <div v-if="productReviews.length" class="review-list">
+          <div v-for="r in productReviews" :key="r.reviewId" class="review-item">
+            <div class="review-header">
+              <span class="review-user">{{ r.reviewerName }}</span>
+              <el-rate :model-value="r.rating" disabled size="small" />
+              <span class="review-time">{{ formatApiDateTime(r.createdAt) }}</span>
+            </div>
+            <p class="review-content">{{ r.content || '买家未填写评价内容' }}</p>
+          </div>
+        </div>
+        <el-empty v-else description="暂无交易评价，完成交易后可在此展示" />
+      </el-card>
+
+      <el-card v-if="product" class="mt" shadow="never">
         <h3 class="sub">留言区</h3>
         <div class="comment-input">
           <div class="comment-input-main">
@@ -282,7 +323,7 @@ onMounted(loadProduct)
           <div v-for="c in comments" :key="c.commentId" class="comment-item">
             <div class="comment-header">
               <span class="comment-username">{{ c.username }}</span>
-              <span class="comment-time">{{ new Date(c.createdAt).toLocaleString() }}</span>
+              <span class="comment-time">{{ formatApiDateTime(c.createdAt) }}</span>
             </div>
             <div class="comment-content">{{ c.content }}</div>
             <div class="comment-actions">
@@ -308,7 +349,7 @@ onMounted(loadProduct)
               <div v-for="r in c.replies" :key="r.commentId" class="reply-item">
                 <span class="reply-username">{{ r.username }}:</span>
                 <span class="reply-content">{{ r.content }}</span>
-                <span class="reply-time">{{ new Date(r.createdAt).toLocaleString() }}</span>
+                <span class="reply-time">{{ formatApiDateTime(r.createdAt) }}</span>
               </div>
             </div>
           </div>
@@ -316,7 +357,7 @@ onMounted(loadProduct)
         </div>
       </el-card>
 
-      <el-empty v-else description="商品不存在" />
+      <el-empty v-else-if="!loading && !product" description="商品不存在" />
 
     <el-dialog v-model="showOrderDialog" width="520px" class="order-dialog" :show-close="true">
       <template #header>
@@ -343,6 +384,14 @@ onMounted(loadProduct)
         </el-form-item>
         <el-form-item label="交易地点" required>
           <el-input v-model="orderForm.tradeLocation" placeholder="如：图书馆门口" />
+        </el-form-item>
+        <el-form-item label="联系方式">
+          <div class="contact-fields">
+            <el-input v-model="orderForm.contactQq" placeholder="QQ（可选）" />
+            <el-input v-model="orderForm.contactWeChat" placeholder="微信（可选）" />
+            <el-input v-model="orderForm.contactPhone" placeholder="电话（可选）" />
+          </div>
+          <p class="contact-tip">下单时可留一种或多种联系方式，方便卖家确认交易地点后联系您</p>
         </el-form-item>
         <el-form-item label="约定时间">
           <el-date-picker
@@ -381,10 +430,75 @@ onMounted(loadProduct)
 
 .meta {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 24px;
   font-size: 14px;
   color: #666;
   margin-bottom: 16px;
+}
+
+.campus-tag {
+  margin-left: 0;
+}
+
+.trade-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.location-tag {
+  margin-left: 0;
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.review-item {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.review-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.review-user {
+  font-weight: 600;
+}
+
+.review-time {
+  margin-left: auto;
+  font-size: 12px;
+  color: #999;
+}
+
+.review-content {
+  margin: 0;
+  line-height: 1.6;
+  color: #666;
+}
+
+.contact-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.contact-tip {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
 }
 
 .seller-info {

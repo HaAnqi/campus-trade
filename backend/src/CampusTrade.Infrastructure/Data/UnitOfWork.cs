@@ -1,5 +1,6 @@
 using CampusTrade.Application.Abstractions;
 using CampusTrade.Application.Common;
+using CampusTrade.Domain;
 using CampusTrade.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,6 +37,14 @@ public class ReviewRepository(AppDbContext db) : IReviewRepository
             .Include(r => r.Reviewer)
             .Include(r => r.Reviewee)
             .Where(r => r.ReviewerId == userId || r.RevieweeId == userId)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Review>> GetByProductAsync(int productId, CancellationToken ct = default) =>
+        await db.Reviews
+            .Include(r => r.Reviewer)
+            .Include(r => r.Order)
+            .Where(r => r.Order.ProductId == productId && r.Order.Status == DomainConstants.OrderStatus.Completed)
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync(ct);
 }

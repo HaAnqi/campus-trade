@@ -5,6 +5,8 @@ using CampusTrade.Application.Catalog;
 using CampusTrade.Application.Messages;
 using CampusTrade.Application.Orders;
 using CampusTrade.Application.Trade;
+using CampusTrade.Application.Wanted;
+using CampusTrade.Application.Support;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,7 +20,7 @@ public static class DependencyInjection
         services.Configure<AiOptions>(configuration.GetSection(AiOptions.SectionName));
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         services.AddSingleton<ITokenService, JwtTokenService>();
-        services.AddSingleton<IReviewSettingsService, ReviewSettingsService>();
+        services.AddScoped<IReviewSettingsService, ReviewSettingsService>();
         services.AddScoped<IAiReviewService, MockAiReviewService>();
         services.AddScoped<AuthService>();
         services.AddScoped<ProductService>();
@@ -27,6 +29,9 @@ public static class DependencyInjection
         services.AddScoped<CommentService>();
         services.AddScoped<MessageService>();
         services.AddScoped<ReviewService>();
+        services.AddScoped<WantedService>();
+        services.AddScoped<SupportTicketService>();
+        services.AddSingleton<SupportChatService>();
         return services;
     }
 }

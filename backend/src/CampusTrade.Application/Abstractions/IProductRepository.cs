@@ -14,5 +14,6 @@ public interface IProductRepository
     Task<IReadOnlyList<Product>> ListBySellerAsync(int sellerId, CancellationToken ct = default);
     Task<IReadOnlyList<Product>> ListByStatusAsync(string? status, CancellationToken ct = default);
     Task<int> ApproveAllPendingAsync(CancellationToken ct = default);
+    Task<int> CountOnSaleBySellerAsync(int sellerId, CancellationToken ct = default);
     void Add(Product product);
 }

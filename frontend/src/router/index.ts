@@ -33,6 +33,23 @@ const router = createRouter({
           component: () => import('@/views/product/PublishProductView.vue'),
         },
         {
+          path: 'wanted',
+          name: 'wanted',
+          component: () => import('@/views/wanted/WantedListView.vue'),
+        },
+        {
+          path: 'wanted/create',
+          name: 'wanted-create',
+          meta: { requiresAuth: true },
+          component: () => import('@/views/wanted/WantedCreateView.vue'),
+        },
+        {
+          path: 'wanted/:id',
+          name: 'wanted-detail',
+          component: () => import('@/views/wanted/WantedDetailView.vue'),
+          props: true,
+        },
+        {
           path: 'profile',
           meta: { requiresAuth: true },
           component: () => import('@/views/user/ProfileShell.vue'),
@@ -83,6 +100,17 @@ const router = createRouter({
           meta: { requiresAuth: true },
           component: () => import('@/views/order/OrderConfirmView.vue'),
           props: true,
+        },
+        {
+          path: 'support/chat',
+          name: 'support-chat',
+          component: () => import('@/views/support/AiChatView.vue'),
+        },
+        {
+          path: 'support/feedback',
+          name: 'support-feedback',
+          meta: { requiresAuth: true },
+          component: () => import('@/views/support/FeedbackView.vue'),
         },
       ],
     },
@@ -142,6 +170,11 @@ const router = createRouter({
           component: () => import('@/views/admin/AdminOrderView.vue'),
         },
         {
+          path: 'support',
+          name: 'admin-support',
+          component: () => import('@/views/admin/AdminSupportView.vue'),
+        },
+        {
           path: 'settings',
           name: 'admin-settings',
           component: () => import('@/views/admin/AdminSettingsView.vue'),
@@ -161,9 +194,26 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const token = localStorage.getItem('access_token')
+
   if (to.meta.requiresAuth && !token) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
+
+  if (to.path.startsWith('/admin')) {
+    if (!token) {
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+    try {
+      const raw = localStorage.getItem('auth_user')
+      const user = raw ? (JSON.parse(raw) as { role?: string }) : null
+      if (user?.role !== 'Admin') {
+        return { name: 'home' }
+      }
+    } catch {
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
+  }
+
   return true
 })
 

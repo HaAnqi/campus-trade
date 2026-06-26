@@ -11,10 +11,11 @@ public class User
     public string? Phone { get; set; }
     public string? RealName { get; set; }
     public string? Avatar { get; set; }
-    public decimal CreditScore { get; set; } = 5.00m;
+    public decimal CreditScore { get; set; } = 100.00m;
     public bool IsActive { get; set; } = true;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastActiveAt { get; set; }
 
     public string? PasswordResetToken { get; set; }
     public DateTime? PasswordResetExpires { get; set; }

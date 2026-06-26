@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter, RouterView } from 'vue-router'
-import { House, Goods, Plus, User, List, Message, Bell, ArrowDown } from '@element-plus/icons-vue'
+import { House, Goods, Plus, User, List, Message, Bell, ArrowDown, Service } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import {
   getUnreadCount,
@@ -14,12 +14,37 @@ import {
 } from '@/api/orders'
 import { resolveMediaUrl } from '@/utils/media'
 import { formatApiTime } from '@/utils/date'
-import { getMyProfile } from '@/api/users'
+import { getMyProfile, pingActive } from '@/api/users'
 
 const route = useRoute()
 const router = useRouter()
 
 const authed = computed(() => !!localStorage.getItem('access_token'))
+
+const isAdmin = computed(() => {
+  try {
+    const raw = localStorage.getItem('auth_user')
+    if (!raw) return false
+    const user = JSON.parse(raw) as { role?: string }
+    return user.role === 'Admin'
+  } catch {
+    return false
+  }
+})
+
+const userDisplayName = computed(() => {
+  try {
+    const raw = localStorage.getItem('auth_user')
+    if (!raw) return '个人中心'
+    const user = JSON.parse(raw) as { username?: string }
+    const name = user.username?.trim()
+    if (!name) return '个人中心'
+    return name.length > 8 ? `${name.slice(0, 8)}…` : name
+  } catch {
+    return '个人中心'
+  }
+})
+
 const showDropdown = ref(false)
 const unreadCount = ref(0)
 const tradeUnreadCount = ref(0)
@@ -102,8 +127,28 @@ function onTradeUpdated() {
 }
 
 let tradePollTimer: ReturnType<typeof setInterval> | null = null
+let activeHeartbeatTimer: ReturnType<typeof setInterval> | null = null
+
+function startActiveHeartbeat() {
+  if (activeHeartbeatTimer) clearInterval(activeHeartbeatTimer)
+  if (!localStorage.getItem('access_token')) return
+  void pingActive().catch(() => {})
+  activeHeartbeatTimer = setInterval(() => {
+    if (localStorage.getItem('access_token')) {
+      void pingActive().catch(() => {})
+    }
+  }, 60000)
+}
+
+function stopActiveHeartbeat() {
+  if (activeHeartbeatTimer) {
+    clearInterval(activeHeartbeatTimer)
+    activeHeartbeatTimer = null
+  }
+}
 
 function logout() {
+  stopActiveHeartbeat()
   localStorage.removeItem('access_token')
   localStorage.removeItem('auth_user')
   unreadCount.value = 0
@@ -114,6 +159,8 @@ function logout() {
 const active = computed(() => {
   const p = route.path
   if (p.startsWith('/products') && !p.startsWith('/profile/products')) return '/products'
+  if (p.startsWith('/wanted')) return '/wanted'
+  if (p.startsWith('/support')) return '/support/chat'
   if (p.startsWith('/orders')) return '/orders'
   if (p.startsWith('/publish')) return '/publish'
   if (p.startsWith('/profile/products')) return '/profile/products'
@@ -123,7 +170,7 @@ const active = computed(() => {
 
 onMounted(() => {
   loadUserAvatar()
-  if (authed.value) {
+  if (authed.value && !userAvatarUrl.value) {
     getMyProfile()
       .then((p) => {
         if (p.avatar) {
@@ -144,6 +191,7 @@ onMounted(() => {
   }
   loadUnreadCount()
   loadTradeUnreadCount()
+  startActiveHeartbeat()
   tradePollTimer = setInterval(loadTradeUnreadCount, 15000)
   window.addEventListener('messages-read', onMessagesRead)
   window.addEventListener('trade-read', onTradeRead)
@@ -153,10 +201,16 @@ onMounted(() => {
 
 onUnmounted(() => {
   if (tradePollTimer) clearInterval(tradePollTimer)
+  stopActiveHeartbeat()
   window.removeEventListener('messages-read', onMessagesRead)
   window.removeEventListener('trade-read', onTradeRead)
   window.removeEventListener('trade-updated', onTradeUpdated)
   window.removeEventListener('profile-updated', onProfileUpdated)
+})
+
+watch(authed, (loggedIn) => {
+  if (loggedIn) startActiveHeartbeat()
+  else stopActiveHeartbeat()
 })
 
 watch(() => route.path, () => {
@@ -195,6 +249,14 @@ watch(() => route.path, () => {
           <el-icon class="nav-icon"><Goods /></el-icon>
           <span>商品</span>
         </el-menu-item>
+        <el-menu-item index="/wanted">
+          <el-icon class="nav-icon"><List /></el-icon>
+          <span>求购</span>
+        </el-menu-item>
+        <el-menu-item index="/support/chat">
+          <el-icon class="nav-icon"><Service /></el-icon>
+          <span>常见问题</span>
+        </el-menu-item>
         <el-menu-item v-if="authed" index="/publish">
           <el-icon class="nav-icon"><Plus /></el-icon>
           <span>发布商品</span>
@@ -210,13 +272,13 @@ watch(() => route.path, () => {
       </el-menu>
       <div class="actions">
         <template v-if="!authed">
-          <el-button type="text" class="action-btn" @click="router.push({ name: 'login' })">登录</el-button>
+          <el-button link class="action-btn" @click="router.push({ name: 'login' })">登录</el-button>
           <el-button class="register-btn" @click="router.push({ name: 'register' })">注册</el-button>
         </template>
         <template v-else>
           <div class="action-icons">
             <el-button
-              type="text"
+              link
               class="icon-btn"
               @click="router.push({ name: 'profile-messages' })"
             >
@@ -236,7 +298,7 @@ watch(() => route.path, () => {
               @show="openTradePanel"
             >
               <template #reference>
-                <el-button type="text" class="icon-btn" title="交易提醒">
+                <el-button link class="icon-btn" title="交易提醒">
                   <el-badge
                     :value="tradeUnreadCount"
                     :hidden="tradeUnreadCount === 0"
@@ -272,12 +334,12 @@ watch(() => route.path, () => {
               </div>
             </el-popover>
             <el-dropdown trigger="click" @visible-change="showDropdown = $event">
-              <el-button type="text" class="user-btn">
+              <el-button link class="user-btn">
                 <div class="user-avatar">
                   <img v-if="userAvatarUrl" :src="userAvatarUrl" alt="" class="user-avatar-img" />
                   <User v-else class="avatar-icon" />
                 </div>
-                <span class="user-text">个人中心</span>
+                <span class="user-text">{{ userDisplayName }}</span>
                 <el-icon class="arrow-icon"><ArrowDown /></el-icon>
               </el-button>
               <template #dropdown>
@@ -299,6 +361,12 @@ watch(() => route.path, () => {
                   <el-dropdown-item @click="router.push({ name: 'orders' })">
                     <span>我的订单</span>
                   </el-dropdown-item>
+                  <el-dropdown-item @click="router.push({ name: 'support-feedback' })">
+                    <span>反馈申诉</span>
+                  </el-dropdown-item>
+                  <el-dropdown-item v-if="isAdmin" @click="router.push({ name: 'admin-dashboard' })">
+                    <span>管理后台</span>
+                  </el-dropdown-item>
                   <el-dropdown-item divided @click="logout">
                     <span>退出登录</span>
                   </el-dropdown-item>
@@ -310,7 +378,11 @@ watch(() => route.path, () => {
       </div>
     </el-header>
     <el-main class="main">
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <Transition name="route-fade" mode="out-in">
+          <component :is="Component" :key="route.path" />
+        </Transition>
+      </RouterView>
     </el-main>
     <el-footer class="footer" height="60px">
       <div class="footer-content">
@@ -423,33 +495,35 @@ watch(() => route.path, () => {
 }
 
 .action-btn {
-  color: rgba(255, 255, 255, 0.85);
-  padding: 10px 22px;
+  color: rgba(255, 255, 255, 0.9) !important;
+  padding: 10px 18px;
   font-weight: 500;
-  border-radius: 20px;
-  transition: all 0.3s ease;
+  border-radius: var(--ct-radius-md);
 }
 
 .action-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #ffffff !important;
 }
 
 .register-btn {
   background: rgba(255, 255, 255, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.3);
   color: #ffffff;
-  padding: 10px 24px;
+  padding: 10px 22px;
   font-weight: 500;
-  border-radius: 20px;
+  border-radius: var(--ct-radius-md);
   backdrop-filter: blur(10px);
-  transition: all 0.3s ease;
+  transition:
+    transform var(--ct-duration-fast) var(--ct-ease-out),
+    background-color var(--ct-duration-fast) ease,
+    box-shadow var(--ct-duration-normal) ease;
 }
 
 .register-btn:hover {
-  background: rgba(255, 255, 255, 0.25);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
+  box-shadow: var(--ct-shadow-sm);
 }
 
 .action-icons {
@@ -459,23 +533,19 @@ watch(() => route.path, () => {
 }
 
 .icon-btn {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: all 0.3s ease;
   background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.92) !important;
+  transition: background-color var(--ct-duration-fast) ease;
 }
 
 .icon-btn:hover {
-  background: rgba(255, 255, 255, 0.15);
-}
-
-.icon-btn .icon {
-  font-size: 19px;
-  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.16) !important;
 }
 
 .msg-badge :deep(.el-badge__content) {
@@ -484,6 +554,7 @@ watch(() => route.path, () => {
   min-width: 16px;
   line-height: 16px;
   padding: 0 4px;
+  border: 2px solid rgba(139, 92, 246, 0.35);
   transform: translateY(-2px) translateX(2px);
 }
 
@@ -497,25 +568,27 @@ watch(() => route.path, () => {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
-  border-radius: 25px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 999px;
   background: rgba(255, 255, 255, 0.1);
-  transition: all 0.3s ease;
+  color: #fff !important;
+  transition: background-color var(--ct-duration-fast) ease;
 }
 
 .user-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.18) !important;
 }
 
 .user-avatar {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
+  background: linear-gradient(135deg, #60a5fa 0%, #8b5cf6 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .user-avatar-img {
@@ -525,7 +598,7 @@ watch(() => route.path, () => {
 }
 
 .avatar-icon {
-  font-size: 18px;
+  font-size: 17px;
   color: white;
 }
 
@@ -533,11 +606,15 @@ watch(() => route.path, () => {
   font-size: 14px;
   font-weight: 500;
   color: rgba(255, 255, 255, 0.95);
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .arrow-icon {
   font-size: 14px;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.65);
 }
 
 .dropdown-icon {
@@ -550,7 +627,7 @@ watch(() => route.path, () => {
 
 .main {
   flex: 1;
-  padding: 24px;
+  padding: var(--ct-space-4);
 }
 
 .footer {

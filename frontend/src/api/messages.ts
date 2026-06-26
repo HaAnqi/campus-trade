@@ -17,6 +17,7 @@ export interface ConversationItem {
   lastMessage: string
   lastTime: string
   unreadCount: number
+  isOnline: boolean
 }
 
 export interface TradeNotificationItem {
@@ -36,6 +37,7 @@ function normalizeConversation(raw: Record<string, unknown>): ConversationItem {
     lastMessage: String(raw.lastMessage ?? raw.LastMessage ?? ''),
     lastTime: String(raw.lastTime ?? raw.LastTime ?? ''),
     unreadCount: Number(raw.unreadCount ?? raw.UnreadCount ?? 0),
+    isOnline: Boolean(raw.isOnline ?? raw.IsOnline),
   }
 }
 

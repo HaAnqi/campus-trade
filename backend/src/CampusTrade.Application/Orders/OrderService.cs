@@ -33,14 +33,8 @@ public class OrderService(
         var paymentMethod = string.IsNullOrWhiteSpace(req.PaymentMethod)
             ? DomainConstants.PaymentMethod.Offline
             : req.PaymentMethod.Trim();
-        var allowedPayments = new[]
-        {
-            DomainConstants.PaymentMethod.Offline,
-            DomainConstants.PaymentMethod.Alipay,
-            DomainConstants.PaymentMethod.WeChatPay,
-        };
-        if (!allowedPayments.Contains(paymentMethod))
-            throw new AppException("不支持的支付方式");
+        if (paymentMethod != DomainConstants.PaymentMethod.Offline)
+            throw new AppException("仅支持校内面交");
 
         product.Quantity -= req.Quantity;
         if (product.Quantity == 0)
@@ -61,6 +55,9 @@ public class OrderService(
             TradeLocation = req.TradeLocation.Trim(),
             TradeTime = req.TradeTime,
             Remark = string.IsNullOrWhiteSpace(req.Remark) ? null : req.Remark.Trim(),
+            ContactQq = NormalizeContact(req.ContactQq),
+            ContactWeChat = NormalizeContact(req.ContactWeChat),
+            ContactPhone = NormalizeContact(req.ContactPhone),
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow,
         };
@@ -90,7 +87,7 @@ public class OrderService(
         var o = await orders.GetByIdAsync(orderId, ct);
         if (o == null || (o.BuyerId != userId && o.SellerId != userId))
             return null;
-        return await MapDetailAsync(o, ct);
+        return await MapDetailAsync(o, userId, ct);
     }
 
     public async Task HideAsync(int userId, int orderId, CancellationToken ct = default)
@@ -336,10 +333,11 @@ public class OrderService(
         };
     }
 
-    private async Task<OrderDetailDto> MapDetailAsync(Order o, CancellationToken ct)
+    private async Task<OrderDetailDto> MapDetailAsync(Order o, int userId, CancellationToken ct)
     {
         var buyer = o.Buyer ?? await users.GetByIdAsync(o.BuyerId, ct);
         var seller = o.Seller ?? await users.GetByIdAsync(o.SellerId, ct);
+        var hasReviewed = await unitOfWork.Reviews.ExistsAsync(o.OrderId, userId, ct);
         return new OrderDetailDto
         {
             OrderId = o.OrderId,
@@ -365,6 +363,13 @@ public class OrderService(
             SellerCompleteConfirmed = o.SellerCompleteConfirmed,
             CreatedAt = o.CreatedAt,
             UpdatedAt = o.UpdatedAt,
+            HasReviewed = hasReviewed,
+            ContactQq = o.ContactQq,
+            ContactWeChat = o.ContactWeChat,
+            ContactPhone = o.ContactPhone,
         };
     }
+
+    private static string? NormalizeContact(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

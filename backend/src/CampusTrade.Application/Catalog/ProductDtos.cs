@@ -17,6 +17,7 @@ public class ProductListQuery
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
     public string? Condition { get; set; }
+    public string? Campus { get; set; }
 }
 
 public class ProductListItemDto
@@ -45,6 +46,8 @@ public class CreateProductRequest
     public decimal Price { get; set; }
     public int Quantity { get; set; } = 1;
     public string? Condition { get; set; }
+    public string Campus { get; set; } = string.Empty;
+    public string? PreferredTradeLocation { get; set; }
     public IReadOnlyList<string>? ImageUrls { get; set; }
 }
 
@@ -56,6 +59,8 @@ public class UpdateProductRequest
     public int? Quantity { get; set; }
     public int? CategoryId { get; set; }
     public string? Condition { get; set; }
+    public string? Campus { get; set; }
+    public string? PreferredTradeLocation { get; set; }
     public IReadOnlyList<string>? ImageUrls { get; set; }
 }
 
@@ -86,6 +91,8 @@ public class ProductDetailDto
     public int Quantity { get; set; }
     public string Status { get; set; } = string.Empty;
     public string? Condition { get; set; }
+    public string? Campus { get; set; }
+    public string? PreferredTradeLocation { get; set; }
     public int Views { get; set; }
     public IReadOnlyList<string> ImageUrls { get; set; } = Array.Empty<string>();
     public DateTime CreatedAt { get; set; }

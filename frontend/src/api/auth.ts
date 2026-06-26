@@ -23,7 +23,7 @@ export async function register(body: RegisterBody): Promise<void> {
 export async function login(body: LoginRequest): Promise<LoginResponse> {
   const data = (await request.post('/auth/login', body)) as LoginResponse & {
     Token?: string
-    User?: AuthUser & { UserId?: number }
+    User?: AuthUser & { UserId?: number; Avatar?: string | null }
   }
   const token = data.token ?? data.Token ?? ''
   const user = data.user ?? data.User
@@ -31,6 +31,7 @@ export async function login(body: LoginRequest): Promise<LoginResponse> {
     localStorage.setItem('access_token', token)
   }
   if (user) {
+    const avatar = user.avatar ?? user.Avatar ?? null
     localStorage.setItem(
       'auth_user',
       JSON.stringify({
@@ -38,9 +39,12 @@ export async function login(body: LoginRequest): Promise<LoginResponse> {
         username: user.username,
         studentId: user.studentId,
         role: user.role,
+        avatar,
       }),
     )
   }
+  const { pingActive } = await import('@/api/users')
+  void pingActive().catch(() => {})
   return { token, user: user as AuthUser }
 }
 

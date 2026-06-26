@@ -23,7 +23,7 @@ import { uploadImage } from '@/api/upload'
 import { resolveMediaUrl } from '@/utils/media'
 import { parseApiDate } from '@/utils/date'
 import { getUserIdFromToken } from '@/utils/jwt'
-import { getMyProfile } from '@/api/users'
+import { getMyProfile, getUserPresence, getUserBrief } from '@/api/users'
 import EmojiPicker from '@/components/common/EmojiPicker.vue'
 
 const route = useRoute()
@@ -38,6 +38,7 @@ const replyingTo = ref<MessageItem | null>(null)
 const showEmoji = ref(false)
 const imageInputRef = ref<HTMLInputElement | null>(null)
 const sending = ref(false)
+let presenceTimer: ReturnType<typeof setInterval> | null = null
 
 const currentUserId = getUserIdFromToken()
 const currentUserAvatar = ref('')
@@ -105,6 +106,23 @@ const filteredConversations = computed(() => {
   )
 })
 
+const selectedUserOnline = computed(() => selectedUser.value?.isOnline ?? false)
+
+async function refreshPresence(userId: number) {
+  try {
+    const presence = await getUserPresence(userId)
+    if (selectedUser.value?.userId === userId) {
+      selectedUser.value = { ...selectedUser.value, isOnline: presence.isOnline }
+    }
+    const idx = conversations.value.findIndex((c) => c.userId === userId)
+    if (idx >= 0) {
+      conversations.value[idx] = { ...conversations.value[idx], isOnline: presence.isOnline }
+    }
+  } catch {
+    /* ignore */
+  }
+}
+
 function isImageMessage(content: string) {
   return content.startsWith('[img]')
 }
@@ -145,12 +163,42 @@ async function selectConversation(user: ConversationItem) {
     await markAsRead(user.userId)
     user.unreadCount = 0
     await loadConversations()
+    await refreshPresence(user.userId)
     notifyMessagesRead()
   } catch (err) {
     console.error('加载消息失败', err)
   } finally {
     loading.value = false
   }
+}
+
+async function openConversationByUserId(userId: number) {
+  let user = conversations.value.find((c) => c.userId === userId)
+  if (!user) {
+    try {
+      const brief = await getUserBrief(userId)
+      user = {
+        userId: brief.userId,
+        username: brief.username,
+        avatar: '',
+        lastMessage: '',
+        lastTime: new Date().toISOString(),
+        unreadCount: 0,
+        isOnline: false,
+      }
+    } catch {
+      user = {
+        userId,
+        username: `用户${userId}`,
+        avatar: '',
+        lastMessage: '',
+        lastTime: new Date().toISOString(),
+        unreadCount: 0,
+        isOnline: false,
+      }
+    }
+  }
+  await selectConversation(user)
 }
 
 function goToUserProfile() {
@@ -236,13 +284,18 @@ onMounted(async () => {
   await loadConversations()
   const targetId = route.query.userId
   if (targetId) {
-    const user = conversations.value.find((c) => c.userId === Number(targetId))
-    if (user) await selectConversation(user)
+    await openConversationByUserId(Number(targetId))
   }
+  presenceTimer = setInterval(() => {
+    if (selectedUser.value) {
+      void refreshPresence(selectedUser.value.userId)
+    }
+  }, 30000)
 })
 
 onUnmounted(() => {
   window.removeEventListener('profile-updated', loadCurrentUserAvatar)
+  if (presenceTimer) clearInterval(presenceTimer)
 })
 </script>
 
@@ -276,7 +329,7 @@ onUnmounted(() => {
           <el-icon class="search-icon"><Search /></el-icon>
           <input
             v-model="searchQuery"
-            type="text"
+            link
             placeholder="搜索会话..."
             class="search-input"
           />
@@ -310,7 +363,7 @@ onUnmounted(() => {
                 />
                 <el-icon v-else class="avatar-icon"><User /></el-icon>
               </div>
-              <div class="online-status"></div>
+              <div v-if="conv.isOnline" class="online-status"></div>
               <el-badge 
                 v-if="conv.unreadCount > 0" 
                 :value="conv.unreadCount" 
@@ -356,11 +409,13 @@ onUnmounted(() => {
                   />
                   <el-icon v-else class="avatar-icon"><User /></el-icon>
                 </div>
-                <div class="online-status"></div>
+                <div v-if="selectedUserOnline" class="online-status"></div>
               </div>
               <div class="user-info">
                 <h3 class="user-name">{{ selectedUser.username }}</h3>
-                <span class="user-status online">在线</span>
+                <span class="user-status" :class="{ online: selectedUserOnline }">
+                  {{ selectedUserOnline ? '在线' : '离线' }}
+                </span>
               </div>
             </div>
             <div class="header-actions">
@@ -485,14 +540,15 @@ onUnmounted(() => {
 
 <style scoped>
 .messages-page {
-  min-height: calc(100vh - 110px);
-  padding: 24px;
-  background: var(--ct-bg);
+  min-height: calc(100vh - 100px);
+  padding: 8px 0 0;
+  background: transparent;
 }
 
 .messages-container {
   display: flex;
-  height: calc(100vh - 200px);
+  height: calc(100vh - 140px);
+  min-height: 680px;
   background: var(--ct-bg-card);
   border-radius: 24px;
   box-shadow: var(--ct-shadow-lg);
@@ -512,7 +568,7 @@ onUnmounted(() => {
 }
 
 .conversation-panel {
-  width: 380px;
+  width: 420px;
   border-right: 1px solid var(--ct-border);
   display: flex;
   flex-direction: column;
@@ -885,6 +941,10 @@ onUnmounted(() => {
 
 .user-status {
   font-size: 12px;
+  color: #94a3b8;
+}
+
+.user-status.online {
   color: var(--ct-success);
 }
 

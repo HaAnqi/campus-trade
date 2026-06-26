@@ -13,6 +13,16 @@ public class ReviewDto
     public DateTime CreatedAt { get; set; }
 }
 
+public class ProductReviewDto
+{
+    public int ReviewId { get; set; }
+    public int OrderId { get; set; }
+    public string ReviewerName { get; set; } = string.Empty;
+    public int Rating { get; set; }
+    public string? Content { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
 public class CreateReviewRequest
 {
     public int OrderId { get; set; }

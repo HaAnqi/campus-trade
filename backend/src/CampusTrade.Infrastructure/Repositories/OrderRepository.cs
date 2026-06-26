@@ -1,4 +1,5 @@
 using CampusTrade.Application.Abstractions;
+using CampusTrade.Domain;
 using CampusTrade.Domain.Entities;
 using CampusTrade.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -52,6 +53,16 @@ public class OrderRepository(AppDbContext db) : IOrderRepository
             q = q.Where(o => o.Status == status);
         return await q.OrderByDescending(o => o.CreatedAt).ToListAsync(ct);
     }
+
+    public Task<int> CountCompletedBuysAsync(int buyerId, CancellationToken ct = default) =>
+        db.Orders.CountAsync(
+            o => o.BuyerId == buyerId && o.Status == DomainConstants.OrderStatus.Completed,
+            ct);
+
+    public Task<int> CountCompletedSellsAsync(int sellerId, CancellationToken ct = default) =>
+        db.Orders.CountAsync(
+            o => o.SellerId == sellerId && o.Status == DomainConstants.OrderStatus.Completed,
+            ct);
 
     public void Add(Order order) => db.Orders.Add(order);
 }

@@ -9,6 +9,10 @@ public class AiOptions
     public bool Enabled { get; set; } = true;
     public string ApiKey { get; set; } = string.Empty;
     public string Endpoint { get; set; } = string.Empty;
+    /// <summary>OpenAI 兼容接口的模型名，如 gpt-3.5-turbo、deepseek-chat</summary>
+    public string ChatModel { get; set; } = "gpt-3.5-turbo";
+    /// <summary>客服是否优先调用大模型；未配置有效 Key 时自动回退规则引擎</summary>
+    public bool SupportUseLlm { get; set; } = false;
 }
 
 public interface IAiReviewService

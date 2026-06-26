@@ -1,13 +1,27 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { Search, Star, Goods, ShoppingBag, TrendCharts, Plus } from '@element-plus/icons-vue';
+import { Search, Goods, ShoppingBag, TrendCharts, Plus } from '@element-plus/icons-vue';
 import AuthIllustration from '@/components/auth/AuthIllustration.vue';
 import { getHotProducts, getNewProducts, getCategories, getBanners, getNotices, type ProductItem } from '@/api/products';
 import { resolveMediaUrl } from '@/utils/media';
+import { formatApiDate } from '@/utils/date';
 const router = useRouter();
 const keyword = ref('');
-const banners = ref<{ bannerId: number; imageUrl: string; linkUrl?: string; title?: string; gradient?: string }[]>([]);
+interface HomeBanner {
+  bannerId: number
+  imageUrl: string
+  linkUrl?: string
+  title?: string
+  subtitle?: string
+  badge?: string
+  gradient?: string
+  emoji?: string
+  floatEmojis?: string[]
+  tags?: string[]
+}
+
+const banners = ref<HomeBanner[]>([]);
 const notices = ref<{ noticeId: number; title: string; content: string }[]>([]);
 const categories = ref<{
  categoryId: number;
@@ -15,7 +29,35 @@ const categories = ref<{
 }[]>([]);
 const hotProducts = ref<ProductItem[]>([]);
 const newProducts = ref<ProductItem[]>([]);
-const loading = ref(false);
+const loading = ref(true);
+const loadError = ref('');
+
+const DEFAULT_BANNERS: HomeBanner[] = [
+  {
+    bannerId: 1,
+    imageUrl: '',
+    title: '校园闲置 · 放心交易',
+    subtitle: '学号实名认证 · 校内面交 · 零物流等待',
+    badge: 'Campus Trade',
+    gradient: 'linear-gradient(135deg, #eef2ff 0%, #e0e7ff 50%, #f5f3ff 100%)',
+    emoji: '📦',
+    floatEmojis: ['📚', '🎧', '☕', '⚽'],
+    tags: ['教材低价', '数码好物', '同城面交'],
+  },
+  {
+    bannerId: 2,
+    imageUrl: '',
+    title: '热门推荐 · 按热度排序',
+    subtitle: '浏览量高、成交快的优质闲置都在这里',
+    badge: 'Hot Picks',
+    gradient: 'linear-gradient(135deg, #f0fdfa 0%, #ecfdf5 45%, #e0f2fe 100%)',
+    emoji: '🔥',
+    floatEmojis: ['⭐', '💡', '🏷️', '✨'],
+    tags: ['高浏览', '快速成交', '精选好物'],
+  },
+];
+
+banners.value = DEFAULT_BANNERS;
 function goSearch() {
  router.push({ name: 'products', query: { q: keyword.value || undefined } });
 }
@@ -27,31 +69,55 @@ function goProductDetail(id: number) {
 }
 async function loadData() {
  loading.value = true;
+ loadError.value = '';
  try {
- const [cats, hot, latest, bannerList, noticeList] = await Promise.all([
+ const [catsRes, hotRes, latestRes, bannerRes, noticeRes] = await Promise.allSettled([
  getCategories(),
  getHotProducts({ page: 1, pageSize: 6, sort: 'hot' }),
  getNewProducts(1, 6),
- getBanners().catch(() => []),
- getNotices().catch(() => []),
+ getBanners(),
+ getNotices(),
  ]);
- categories.value = cats;
- hotProducts.value = hot.items;
- newProducts.value = latest.items;
- notices.value = noticeList.slice(0, 3);
- if (bannerList.length > 0) {
- banners.value = bannerList;
+
+ if (catsRes.status === 'fulfilled') {
+ categories.value = catsRes.value;
  } else {
- banners.value = [
- { bannerId: 1, imageUrl: '', title: '校园闲置 · 放心交易', gradient: 'linear-gradient(135deg, #93c5fd 0%, #c4b5fd 30%, #ddd6fe 50%, #fbcfe8 70%, #fce7f3 100%)' },
- { bannerId: 2, imageUrl: '', title: '热门推荐 · 按热度排序', gradient: 'linear-gradient(135deg, #fce7f3 0%, #fbcfe8 30%, #ddd6fe 50%, #c4b5fd 70%, #93c5fd 100%)' },
- ];
+ console.error('加载分类失败', catsRes.reason);
  }
+
+ if (hotRes.status === 'fulfilled') {
+ hotProducts.value = hotRes.value.items;
+ } else {
+ console.error('加载热门商品失败', hotRes.reason);
  }
- catch (err) {
+
+ if (latestRes.status === 'fulfilled') {
+ newProducts.value = latestRes.value.items;
+ } else {
+ console.error('加载最新商品失败', latestRes.reason);
+ }
+
+ if (bannerRes.status === 'fulfilled' && bannerRes.value.length > 0) {
+ banners.value = bannerRes.value.map((b, idx) => ({
+   bannerId: b.bannerId,
+   imageUrl: b.imageUrl,
+   linkUrl: b.linkUrl,
+   ...(b.imageUrl ? {} : DEFAULT_BANNERS[idx % DEFAULT_BANNERS.length]),
+ }));
+ }
+
+ if (noticeRes.status === 'fulfilled') {
+ notices.value = noticeRes.value.slice(0, 3);
+ }
+
+ const failed = [catsRes, hotRes, latestRes].filter((r) => r.status === 'rejected').length;
+ if (failed === 3) {
+ loadError.value = '无法连接后端，请先运行 backend\\start-backend.bat';
+ }
+ } catch (err) {
  console.error('加载数据失败', err);
- }
- finally {
+ loadError.value = '加载失败，请确认后端已启动';
+ } finally {
  loading.value = false;
  }
 }
@@ -97,18 +163,47 @@ onMounted(loadData);
       </div>
     </section>
 
-    <el-carousel height="200px" class="banner" indicator-position="outside">
+    <el-alert
+      v-if="loadError"
+      class="load-error"
+      :title="loadError"
+      type="warning"
+      show-icon
+      :closable="false"
+    />
+
+    <el-carousel height="260px" class="banner" indicator-position="outside">
       <el-carousel-item v-for="b in banners" :key="b.bannerId">
         <div
           class="banner-slide"
+          :class="{ 'banner-rich': !b.imageUrl }"
           :style="b.imageUrl ? {} : { background: b.gradient }"
           @click="b.linkUrl && router.push(b.linkUrl)"
         >
-          <img v-if="b.imageUrl" :src="b.imageUrl" class="banner-image" alt="" />
-          <div v-else class="banner-content">
-            <el-icon class="banner-icon"><Star /></el-icon>
-            <span>{{ b.title }}</span>
-          </div>
+          <img v-if="b.imageUrl" :src="resolveMediaUrl(b.imageUrl)" class="banner-image" alt="" />
+          <template v-else>
+            <div class="banner-glow g1" aria-hidden="true" />
+            <div class="banner-glow g2" aria-hidden="true" />
+            <div class="banner-inner">
+              <div class="banner-visual">
+                <span class="banner-emoji-main">{{ b.emoji }}</span>
+                <span
+                  v-for="(fe, fi) in b.floatEmojis"
+                  :key="fi"
+                  class="banner-float-emoji"
+                  :class="`f${fi + 1}`"
+                >{{ fe }}</span>
+              </div>
+              <div class="banner-copy">
+                <span v-if="b.badge" class="banner-badge">{{ b.badge }}</span>
+                <h3 class="banner-title">{{ b.title }}</h3>
+                <p v-if="b.subtitle" class="banner-subtitle">{{ b.subtitle }}</p>
+                <div v-if="b.tags?.length" class="banner-tags">
+                  <span v-for="tag in b.tags" :key="tag">{{ tag }}</span>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
       </el-carousel-item>
     </el-carousel>
@@ -221,7 +316,7 @@ onMounted(loadData);
     <section class="section">
       <div class="section-header">
         <h2 class="section-title">热门商品</h2>
-        <el-button text @click="router.push({ name: 'products', query: { sort: 'hot' } })">
+        <el-button link @click="router.push({ name: 'products', query: { sort: 'hot' } })">
           查看更多
         </el-button>
       </div>
@@ -262,7 +357,7 @@ onMounted(loadData);
     <section class="section">
       <div class="section-header">
         <h2 class="section-title">最新发布</h2>
-        <el-button text @click="router.push({ name: 'products', query: { sort: 'time' } })">
+        <el-button link @click="router.push({ name: 'products', query: { sort: 'time' } })">
           查看更多
         </el-button>
       </div>
@@ -292,7 +387,7 @@ onMounted(loadData);
             <h3 class="product-title">{{ p.title }}</h3>
             <div class="product-price">¥{{ p.price.toFixed(2) }}</div>
             <div class="product-meta">
-              <span>{{ new Date(p.createdAt).toLocaleDateString() }}</span>
+              <span>{{ formatApiDate(p.createdAt) }}</span>
             </div>
           </div>
         </el-card>
@@ -596,27 +691,21 @@ onMounted(loadData);
 
 .banner {
   margin-bottom: 20px;
-  border-radius: 16px;
+  border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 8px 30px rgba(59, 130, 246, 0.2);
+  border: 1px solid rgba(167, 139, 250, 0.15);
+  box-shadow: 0 8px 28px rgba(99, 102, 241, 0.08);
 }
 
 .banner-slide {
-  height: 200px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  font-size: 26px;
-  font-weight: 700;
-  position: relative;
-  overflow: hidden;
-}
-
-.banner-slide {
-  height: 200px;
+  height: 260px;
   cursor: pointer;
   overflow: hidden;
+  position: relative;
+}
+
+.banner-rich {
+  color: #334155;
 }
 
 .banner-image {
@@ -625,85 +714,133 @@ onMounted(loadData);
   object-fit: cover;
 }
 
-.notice-item {
-  margin-bottom: 12px;
-}
-
-.banner-content {
-  display: flex;
-  align-items: center;
+.banner-inner {
   position: relative;
   z-index: 2;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 100%;
+  padding: 28px 40px;
+  gap: 24px;
 }
 
-.banner-icon {
-  font-size: 22px;
-  animation: shimmer 2s ease-in-out infinite;
-  margin-right: 10px;
+.banner-visual {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  flex-shrink: 0;
 }
 
-@keyframes shimmer {
-  0%, 100% {
-    opacity: 0.8;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
-  }
-}
-
-.banner-decoration {
+.banner-emoji-main {
   position: absolute;
-  inset: 0;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 72px;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.2));
+  animation: banner-float 4s ease-in-out infinite;
+}
+
+.banner-float-emoji {
+  position: absolute;
+  font-size: 28px;
+  opacity: 0.85;
+  animation: banner-orbit 6s ease-in-out infinite;
+}
+
+.banner-float-emoji.f1 { top: 0; left: 10%; animation-delay: 0s; }
+.banner-float-emoji.f2 { top: 8%; right: 0; animation-delay: -1.5s; }
+.banner-float-emoji.f3 { bottom: 8%; left: 0; animation-delay: -3s; }
+.banner-float-emoji.f4 { bottom: 0; right: 12%; animation-delay: -4.5s; }
+
+@keyframes banner-float {
+  0%, 100% { transform: translate(-50%, -50%) translateY(0); }
+  50% { transform: translate(-50%, -50%) translateY(-10px); }
+}
+
+@keyframes banner-orbit {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.85; }
+  50% { transform: translateY(-6px) scale(1.08); opacity: 1; }
+}
+
+.banner-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.banner-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6366f1;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  backdrop-filter: blur(6px);
+}
+
+.banner-title {
+  margin: 0 0 8px;
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 800;
+  line-height: 1.2;
+  color: #1e293b;
+}
+
+.banner-subtitle {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: #64748b;
+  line-height: 1.5;
+}
+
+.banner-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.banner-tags span {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.banner-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(40px);
+  opacity: 0.5;
   pointer-events: none;
-  overflow: hidden;
 }
 
-.banner-decoration::before {
-  content: '';
-  position: absolute;
-  top: -100%;
-  left: -100%;
-  width: 300%;
-  height: 300%;
-  background: repeating-linear-gradient(
-    45deg,
-    transparent,
-    transparent 30px,
-    rgba(255, 255, 255, 0.02) 30px,
-    rgba(255, 255, 255, 0.02) 60px
-  );
-  animation: move-lines 20s linear infinite;
+.banner-glow.g1 {
+  width: 200px;
+  height: 200px;
+  top: -60px;
+  right: 10%;
+  background: rgba(199, 210, 254, 0.45);
 }
 
-.banner-decoration::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: radial-gradient(
-    ellipse at 20% 30%,
-    rgba(96, 165, 250, 0.15) 0%,
-    transparent 50%
-  ),
-  radial-gradient(
-    ellipse at 80% 70%,
-    rgba(147, 197, 253, 0.1) 0%,
-    transparent 50%
-  );
+.banner-glow.g2 {
+  width: 160px;
+  height: 160px;
+  bottom: -40px;
+  left: 5%;
+  background: rgba(167, 243, 208, 0.4);
 }
 
-@keyframes move-lines {
-  0% {
-    transform: translate(0, 0);
-  }
-  100% {
-    transform: translate(42.42px, 42.42px);
-  }
+.notice-item {
+  margin-bottom: 12px;
 }
 
 .search-card {
@@ -724,6 +861,10 @@ onMounted(loadData);
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
+}
+
+.load-error {
+  margin-bottom: var(--ct-space-3);
 }
 
 .section-title {
@@ -839,8 +980,23 @@ onMounted(loadData);
    grid-template-columns: repeat(2, 1fr);
  }
  .banner-slide {
+   height: 220px;
+ }
+ .banner-inner {
+   padding: 20px 24px;
+ }
+ .banner-visual {
+   width: 90px;
+   height: 90px;
+ }
+ .banner-emoji-main {
+   font-size: 48px;
+ }
+ .banner-float-emoji {
    font-size: 18px;
-   height: 160px;
+ }
+ .banner-title {
+   font-size: 18px;
  }
  .product-grid {
    grid-template-columns: repeat(2, 1fr);

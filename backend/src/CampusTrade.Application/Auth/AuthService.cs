@@ -9,6 +9,8 @@ namespace CampusTrade.Application.Auth;
 
 public class AuthService(
     IUserRepository users,
+    IProductRepository products,
+    IOrderRepository orders,
     IUnitOfWork unitOfWork,
     ITokenService tokenService,
     IEmailService emailService,
@@ -66,6 +68,8 @@ public class AuthService(
             throw new AppException("用户名或密码错误", 401);
         if (!BCrypt.Net.BCrypt.Verify(req.Password, user.PasswordHash))
             throw new AppException("用户名或密码错误", 401);
+
+        await users.TouchLastActiveAsync(user.UserId, ct);
 
         var token = tokenService.CreateToken(user);
         return new LoginResponse
@@ -219,7 +223,7 @@ public class AuthService(
     public async Task<UserProfileDto> GetProfileAsync(int userId, CancellationToken ct = default)
     {
         var user = await users.GetByIdAsync(userId, ct) ?? throw new AppException("用户不存在", 404);
-        return MapProfile(user);
+        return await MapProfileAsync(user, ct);
     }
 
     public async Task<UserProfileDto> UpdateProfileAsync(int userId, UpdateProfileRequest req, CancellationToken ct = default)
@@ -235,7 +239,21 @@ public class AuthService(
             user.Avatar = string.IsNullOrWhiteSpace(req.Avatar) ? null : req.Avatar.Trim();
         user.UpdatedAt = DateTime.UtcNow;
         await unitOfWork.SaveChangesAsync(ct);
-        return MapProfile(user);
+        return await MapProfileAsync(user, ct);
+    }
+
+    public Task TouchActiveAsync(int userId, CancellationToken ct = default) =>
+        users.TouchLastActiveAsync(userId, ct);
+
+    public async Task<UserPresenceDto> GetPresenceAsync(int userId, CancellationToken ct = default)
+    {
+        var user = await users.GetByIdAsync(userId, ct) ?? throw new AppException("用户不存在", 404);
+        return new UserPresenceDto
+        {
+            UserId = user.UserId,
+            IsOnline = UserPresence.IsOnline(user.LastActiveAt),
+            LastActiveAt = user.LastActiveAt,
+        };
     }
 
     private static AuthUserDto MapUser(User u) =>
@@ -245,9 +263,10 @@ public class AuthService(
             Username = u.Username,
             StudentId = u.StudentId,
             Role = u.Role,
+            Avatar = u.Avatar,
         };
 
-    private static UserProfileDto MapProfile(User u) =>
+    private async Task<UserProfileDto> MapProfileAsync(User u, CancellationToken ct) =>
         new()
         {
             UserId = u.UserId,
@@ -260,5 +279,8 @@ public class AuthService(
             CreditScore = u.CreditScore,
             CreatedAt = u.CreatedAt,
             Avatar = u.Avatar,
+            OnSaleCount = await products.CountOnSaleBySellerAsync(u.UserId, ct),
+            CompletedBuyCount = await orders.CountCompletedBuysAsync(u.UserId, ct),
+            CompletedSellCount = await orders.CountCompletedSellsAsync(u.UserId, ct),
         };
 }

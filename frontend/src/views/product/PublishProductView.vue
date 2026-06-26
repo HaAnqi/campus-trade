@@ -3,7 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Upload, Star, Check, Close } from '@element-plus/icons-vue'
-import { createProduct, getCategories } from '@/api/products'
+import { createProduct, getCategories, campusOptions } from '@/api/products'
 import { uploadImage, analyzeImage, generateDescriptionFromImage } from '@/api/upload'
 import { resolveMediaUrl } from '@/utils/media'
 
@@ -16,6 +16,8 @@ const form = ref({
   quantity: 1,
   categoryId: undefined as number | undefined,
   condition: undefined as string | undefined,
+  campus: '天津大学卫津路校区',
+  preferredTradeLocation: '',
 })
 
 const categories = ref<{ categoryId: number; name: string }[]>([])
@@ -100,17 +102,27 @@ function removeImage(index: number) {
 }
 
 async function handleAiGenerateDescription() {
-  if (imageUrls.value.length === 0) {
-    ElMessage.warning('请先上传图片')
-    return
-  }
   aiGenerating.value = true
   try {
-    const desc = await generateDescriptionFromImage(imageUrls.value[0]!, getAiContext())
-    if (desc) {
-      form.value.description = desc
-      ElMessage.success('AI 已生成描述')
+    if (imageUrls.value.length > 0) {
+      const desc = await generateDescriptionFromImage(imageUrls.value[0]!, getAiContext())
+      if (desc) {
+        form.value.description = desc
+        ElMessage.success('AI 已生成描述')
+        return
+      }
     }
+    const ctx = getAiContext()
+    const parts: string[] = []
+    if (ctx.title) parts.push(`出售二手「${ctx.title}」`)
+    if (ctx.categoryName) parts.push(`分类：${ctx.categoryName}`)
+    if (ctx.condition) parts.push(`成色：${ctx.condition}`)
+    if (ctx.price) parts.push(`标价 ¥${ctx.price.toFixed(2)}`)
+    if (form.value.campus) parts.push(`校区：${form.value.campus}`)
+    if (form.value.preferredTradeLocation) parts.push(`倾向交易地点：${form.value.preferredTradeLocation}`)
+    parts.push('校内面交，欢迎私信了解详情')
+    form.value.description = parts.join('，') + '。'
+    ElMessage.success('AI 已生成描述')
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : 'AI 生成失败')
   } finally {
@@ -123,8 +135,8 @@ function getAiResult(url: string) {
 }
 
 async function submit() {
-  if (!form.value.title || !form.value.description || !form.value.categoryId) {
-    ElMessage.warning('请填写标题、描述并选择分类')
+  if (!form.value.title || !form.value.description || !form.value.categoryId || !form.value.campus) {
+    ElMessage.warning('请填写标题、描述、分类并选择校区')
     return
   }
   if (imageUrls.value.length === 0) {
@@ -139,6 +151,8 @@ async function submit() {
       description: form.value.description,
       price: form.value.price,
       quantity: form.value.quantity,
+      campus: form.value.campus,
+      preferredTradeLocation: form.value.preferredTradeLocation || undefined,
       condition: form.value.condition,
       imageUrls: imageUrls.value,
     })
@@ -151,6 +165,8 @@ async function submit() {
       quantity: 1,
       categoryId: undefined,
       condition: undefined,
+      campus: '天津大学卫津路校区',
+      preferredTradeLocation: '',
     }
     imageUrls.value = []
     aiResults.value = []
@@ -188,6 +204,19 @@ onMounted(loadCategories)
             <el-option v-for="c in conditions" :key="c.value" :label="c.label" :value="c.value" />
           </el-select>
         </el-form-item>
+        <el-form-item label="发布校区" required>
+          <el-select v-model="form.campus" placeholder="选择校区" style="width: 100%">
+            <el-option v-for="c in campusOptions" :key="c.value" :label="c.label" :value="c.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="倾向交易地点">
+          <el-input
+            v-model="form.preferredTradeLocation"
+            maxlength="64"
+            show-word-limit
+            placeholder="如：学五食堂门口、图书馆、宿舍区（可选）"
+          />
+        </el-form-item>
         <el-form-item label="价格">
           <el-input-number v-model="form.price" :min="0" :precision="2" :step="1" />
         </el-form-item>
@@ -203,13 +232,14 @@ onMounted(loadCategories)
           />
           <div class="ai-actions">
             <el-button
-              v-if="imageUrls.length > 0"
               size="small"
+              type="primary"
+              plain
               :loading="aiGenerating"
               @click="handleAiGenerateDescription"
             >
               <el-icon><Star /></el-icon>
-              AI 生成描述
+              AI 一键描述
             </el-button>
             <span v-if="aiAnalyzing" class="ai-hint">AI 正在审核图片...</span>
           </div>

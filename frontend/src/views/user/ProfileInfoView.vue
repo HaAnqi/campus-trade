@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Medal, Star, Camera } from '@element-plus/icons-vue'
+import { Medal, Camera } from '@element-plus/icons-vue'
 import { getMyProfile, updateMyProfile, type UserProfile } from '@/api/users'
 import { uploadAvatar } from '@/api/upload'
 import { resolveMediaUrl } from '@/utils/media'
+import { formatApiDate } from '@/utils/date'
 
 function syncAuthUserAvatar(avatar?: string) {
   try {
@@ -32,14 +33,14 @@ const form = ref({
 })
 
 const creditLevel = computed(() => {
-  const score = profile.value?.creditScore ?? 5
-  if (score >= 4.8) return { label: '信用极好', color: '#10b981' }
-  if (score >= 4.0) return { label: '信用良好', color: '#6366f1' }
-  if (score >= 3.0) return { label: '信用一般', color: '#f59e0b' }
+  const score = profile.value?.creditScore ?? 100
+  if (score >= 95) return { label: '信用极好', color: '#10b981' }
+  if (score >= 80) return { label: '信用良好', color: '#6366f1' }
+  if (score >= 60) return { label: '信用一般', color: '#f59e0b' }
   return { label: '信用待提升', color: '#ef4444' }
 })
 
-const creditStars = computed(() => Math.round((profile.value?.creditScore ?? 5) * 10) / 10)
+const creditScoreDisplay = computed(() => Math.round((profile.value?.creditScore ?? 100) * 10) / 10)
 
 const avatarUrl = computed(() => {
   if (!profile.value?.avatar) return ''
@@ -136,9 +137,24 @@ onMounted(loadProfile)
         <el-descriptions-item label="用户名">{{ profile.username }}</el-descriptions-item>
         <el-descriptions-item label="学号">{{ profile.studentId }}</el-descriptions-item>
         <el-descriptions-item label="注册时间">
-          {{ new Date(profile.createdAt).toLocaleDateString() }}
+          {{ formatApiDate(profile.createdAt) }}
         </el-descriptions-item>
       </el-descriptions>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <span class="stat-num">{{ profile.onSaleCount ?? 0 }}</span>
+          <span class="stat-label">在售商品</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num">{{ profile.completedBuyCount ?? 0 }}</span>
+          <span class="stat-label">购买记录</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num">{{ profile.completedSellCount ?? 0 }}</span>
+          <span class="stat-label">出售记录</span>
+        </div>
+      </div>
 
       <div class="credit-card">
         <div class="credit-icon-wrap">
@@ -146,12 +162,17 @@ onMounted(loadProfile)
         </div>
         <div class="credit-body">
           <div class="credit-score-row">
-            <span class="credit-score">{{ creditStars.toFixed(1) }}</span>
+            <span class="credit-score">{{ creditScoreDisplay.toFixed(0) }}</span>
             <span class="credit-unit">分</span>
           </div>
-          <el-rate :model-value="creditStars" disabled allow-half :max="5" />
+          <el-progress
+            :percentage="creditScoreDisplay"
+            :color="creditLevel.color"
+            :stroke-width="10"
+            :show-text="false"
+          />
           <p class="credit-label" :style="{ color: creditLevel.color }">{{ creditLevel.label }}</p>
-          <p class="credit-rule-tip">完成交易 +0.05 · 5星好评 +0.2 · 取消订单 -0.1</p>
+          <p class="credit-rule-tip">完成交易 +1 · 5星好评 +4 · 取消订单 -2</p>
         </div>
         <div class="credit-ring" aria-hidden="true">
           <svg viewBox="0 0 80 80">
@@ -164,11 +185,11 @@ onMounted(loadProfile)
               :stroke="creditLevel.color"
               stroke-width="6"
               stroke-linecap="round"
-              :stroke-dasharray="`${(creditStars / 5) * 213} 213`"
+              :stroke-dasharray="`${(creditScoreDisplay / 100) * 213} 213`"
               transform="rotate(-90 40 40)"
             />
           </svg>
-          <el-icon class="ring-star"><Star /></el-icon>
+          <span class="ring-score">{{ creditScoreDisplay.toFixed(0) }}</span>
         </div>
       </div>
 
@@ -273,6 +294,35 @@ onMounted(loadProfile)
   color: #64748b;
 }
 
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px 8px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid rgba(167, 139, 250, 0.2);
+}
+
+.stat-num {
+  font-size: 24px;
+  font-weight: 700;
+  color: #4338ca;
+}
+
+.stat-label {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #64748b;
+}
+
 .credit-card {
   display: flex;
   align-items: center;
@@ -352,6 +402,17 @@ onMounted(loadProfile)
   width: 20px;
   height: 20px;
   color: #fbbf24;
+}
+
+.ring-score {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  color: #4338ca;
 }
 
 .form {

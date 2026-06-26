@@ -14,7 +14,7 @@ import {
 } from '@/api/orders'
 import { getUserBrief } from '@/api/users'
 import { formatApiDateTime } from '@/utils/date'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { getUserIdFromToken } from '@/utils/jwt'
 
 const route = useRoute()
@@ -26,7 +26,7 @@ const loading = ref(false)
 const submitting = ref(false)
 
 const showReviewDialog = ref(false)
-const reviewSubmitted = ref(false)
+const showConfirmDialog = ref(false)
 const reviewForm = ref({
   rating: 5,
   content: '',
@@ -117,7 +117,7 @@ const canSellerComplete = computed(() => {
 
 const canReview = computed(() => {
   if (!order.value) return false
-  return getOrderStatus() === 'Completed' && !reviewSubmitted.value
+  return getOrderStatus() === 'Completed' && !order.value.hasReviewed
 })
 
 const reviewTargetName = computed(() => {
@@ -201,18 +201,14 @@ async function handleCancel() {
 }
 
 async function handleSellerConfirm() {
-  try {
-    await ElMessageBox.confirm('确认接受此订单？接单后买卖双方可开始线下/线上交易。', '确认接单', {
-      type: 'info',
-      confirmButtonText: '确认接单',
-      cancelButtonText: '再想想',
-    })
-  } catch {
-    return
-  }
+  showConfirmDialog.value = true
+}
+
+async function confirmSellerAccept() {
   submitting.value = true
   try {
     await sellerConfirm(id.value)
+    showConfirmDialog.value = false
     ElMessage.success('接单成功！订单已进入交易中，请与买家联系安排交易')
     await loadOrder()
     window.dispatchEvent(new CustomEvent('trade-updated'))
@@ -261,6 +257,10 @@ function appendReviewTag(tag: string) {
 }
 
 function openReviewDialog() {
+  if (order.value?.hasReviewed) {
+    ElMessage.info('您已评价过此订单')
+    return
+  }
   reviewForm.value = { rating: 5, content: '' }
   showReviewDialog.value = true
 }
@@ -276,7 +276,7 @@ async function handleSubmitReview() {
     })
     ElMessage.success('评价成功')
     showReviewDialog.value = false
-    reviewSubmitted.value = true
+    if (order.value) order.value.hasReviewed = true
     await loadOrder()
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : '提交评价失败')
@@ -503,6 +503,17 @@ onUnmounted(() => {
           <el-descriptions-item label="备注" :span="2">
             {{ ((order as any).Remark || order.remark) || '无' }}
           </el-descriptions-item>
+          <template v-if="isSeller && (order.contactQq || order.contactWeChat || order.contactPhone)">
+            <el-descriptions-item label="买家 QQ">
+              {{ order.contactQq || '—' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="买家微信">
+              {{ order.contactWeChat || '—' }}
+            </el-descriptions-item>
+            <el-descriptions-item label="买家电话" :span="2">
+              {{ order.contactPhone || '—' }}
+            </el-descriptions-item>
+          </template>
         </el-descriptions>
       </el-card>
 
@@ -510,7 +521,7 @@ onUnmounted(() => {
         <div class="review-card-head">
           <div>
             <h3 class="review-card-title">交易评价</h3>
-            <p class="review-card-desc">为本次交易的{{ isBuyer ? '卖家' : '买家' }}「{{ reviewTargetName }}」打个分吧，好评会提升对方信用分</p>
+            <p class="review-card-desc">为本次交易的{{ isBuyer ? '卖家' : '买家' }}「{{ reviewTargetName }}」打个分吧，好评会提升对方信用分（百分制）</p>
           </div>
           <el-rate :model-value="5" disabled />
         </div>
@@ -565,6 +576,13 @@ onUnmounted(() => {
             <el-icon><Star /></el-icon>
             评价
           </el-button>
+          <el-tag
+            v-if="getOrderStatus() === 'Completed' && order?.hasReviewed"
+            type="info"
+            effect="plain"
+          >
+            您已评价过此订单
+          </el-tag>
           <el-tag v-if="getOrderStatus() === 'Completed'" type="success" effect="plain">
             交易已完成
           </el-tag>
@@ -617,6 +635,22 @@ onUnmounted(() => {
         <el-button type="primary" :loading="submitting" @click="handleSubmitReview">提交评价</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="showConfirmDialog"
+      title="确认接单"
+      width="440px"
+      class="confirm-dialog"
+      align-center
+    >
+      <p class="confirm-text">
+        确认接受此订单？接单后请与买家联系，安排线下或线上交易。
+      </p>
+      <template #footer>
+        <el-button @click="showConfirmDialog = false">再想想</el-button>
+        <el-button type="primary" :loading="submitting" @click="confirmSellerAccept">确认接单</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -625,6 +659,26 @@ onUnmounted(() => {
   padding: 20px;
   max-width: 1100px;
   margin: 0 auto;
+}
+
+.confirm-text {
+  margin: 0;
+  line-height: 1.7;
+  color: #475569;
+  font-size: 15px;
+}
+
+:deep(.confirm-dialog .el-dialog) {
+  border-radius: 16px;
+}
+
+:deep(.confirm-dialog .el-dialog__header) {
+  padding-bottom: 8px;
+}
+
+:deep(.confirm-dialog .el-dialog__title) {
+  font-weight: 600;
+  color: #1e293b;
 }
 
 .status-card {

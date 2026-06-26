@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { View } from '@element-plus/icons-vue'
+import { View, Search } from '@element-plus/icons-vue'
 import { getHotProducts, getCategories, type ProductItem } from '@/api/products'
 import { ElMessage } from 'element-plus'
 
@@ -119,7 +119,7 @@ onMounted(() => {
           @keyup.enter="handleSearch"
         >
           <template #append>
-            <el-button icon="Search" @click="handleSearch" />
+            <el-button :icon="Search" @click="handleSearch" />
           </template>
         </el-input>
 

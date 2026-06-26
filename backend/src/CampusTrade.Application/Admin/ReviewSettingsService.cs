@@ -1,22 +1,31 @@
+using CampusTrade.Application.Abstractions;
+using CampusTrade.Domain.Entities;
+
 namespace CampusTrade.Application.Admin;
 
 public interface IReviewSettingsService
 {
-    bool AutoApprove { get; }
-    ReviewSettingsDto Get();
-    void SetAutoApprove(bool value);
+    Task<bool> GetAutoApproveAsync(CancellationToken ct = default);
+    Task<ReviewSettingsDto> GetAsync(CancellationToken ct = default);
+    Task SetAutoApproveAsync(bool value, CancellationToken ct = default);
 }
 
-public class ReviewSettingsService : IReviewSettingsService
+public class ReviewSettingsService(IAppSettingsRepository settings) : IReviewSettingsService
 {
-    // 开发演示默认自动上架，避免「发布了别人看不到」；可在管理端关闭
-    private bool _autoApprove = true;
+    public Task<bool> GetAutoApproveAsync(CancellationToken ct = default) =>
+        LoadValueAsync(ct);
 
-    public bool AutoApprove => _autoApprove;
+    public async Task<ReviewSettingsDto> GetAsync(CancellationToken ct = default) =>
+        new() { AutoApprove = await LoadValueAsync(ct) };
 
-    public ReviewSettingsDto Get() => new() { AutoApprove = _autoApprove };
+    public Task SetAutoApproveAsync(bool value, CancellationToken ct = default) =>
+        settings.SetAsync(AppSettingKeys.ProductAutoApprove, value ? "true" : "false", ct);
 
-    public void SetAutoApprove(bool value) => _autoApprove = value;
+    private async Task<bool> LoadValueAsync(CancellationToken ct)
+    {
+        var raw = await settings.GetAsync(AppSettingKeys.ProductAutoApprove, ct);
+        return raw == "true";
+    }
 }
 
 public class ReviewSettingsDto

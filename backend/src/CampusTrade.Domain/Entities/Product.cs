@@ -13,6 +13,8 @@ public class Product
     public int FavoritesCount { get; set; }
     public string Status { get; set; } = DomainConstants.ProductStatus.PendingReview;
     public string? Condition { get; set; }
+    public string? Campus { get; set; }
+    public string? PreferredTradeLocation { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

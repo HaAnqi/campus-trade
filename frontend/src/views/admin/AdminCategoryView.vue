@@ -8,6 +8,7 @@ import {
   deleteCategory,
   type CategoryItem,
 } from '@/api/admin'
+import { formatApiDateTime } from '@/utils/date'
 
 const categories = ref<CategoryItem[]>([])
 const loading = ref(false)
@@ -79,7 +80,7 @@ onMounted(loadCategories)
 
 <template>
   <div class="ct-page">
-    <el-card shadow="never" class="page-header">
+    <el-card shadow="never" class="page-header admin-page-header">
       <div class="header-title">
         <h2>分类管理</h2>
         <el-button type="primary" :icon="Plus" @click="openAddModal">添加分类</el-button>
@@ -100,7 +101,7 @@ onMounted(loadCategories)
         <el-table-column prop="sortOrder" label="排序" width="80" />
         <el-table-column prop="createdAt" label="创建时间">
           <template #default="scope">
-            {{ new Date(scope.row.createdAt).toLocaleString() }}
+            {{ formatApiDateTime(scope.row.createdAt) }}
           </template>
         </el-table-column>
         <el-table-column label="操作" width="160">

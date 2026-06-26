@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getAdminOrders, getOrderStatusLabel, type AdminOrderItem } from '@/api/orders'
+import { formatApiDateTime } from '@/utils/date'
 
 const router = useRouter()
 const orders = ref<AdminOrderItem[]>([])
@@ -33,7 +34,7 @@ onMounted(loadOrders)
 <template>
   <div class="ct-page">
     <el-card shadow="never">
-      <div class="card-header">
+      <div class="card-header admin-page-header">
         <h2 class="title">订单管理</h2>
         <div class="header-actions">
           <el-select
@@ -71,7 +72,9 @@ onMounted(loadOrders)
             <el-tag size="small">{{ getOrderStatusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="170" />
+        <el-table-column label="创建时间" width="170">
+          <template #default="{ row }">{{ formatApiDateTime(row.createdAt) }}</template>
+        </el-table-column>
       </el-table>
     </el-card>
   </div>

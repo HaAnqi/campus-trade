@@ -1,5 +1,83 @@
 import { http } from './http'
 
+export interface StatusCount {
+  status: string
+  count: number
+}
+
+export interface DailyTrend {
+  date: string
+  orderCount: number
+  tradeAmount: number
+}
+
+export interface DashboardAnalytics {
+  ordersByStatus: StatusCount[]
+  productsByStatus: StatusCount[]
+  supportTicketsByStatus: StatusCount[]
+  wantedPostsByStatus: StatusCount[]
+  ordersLast7Days: DailyTrend[]
+  completedOrders: number
+  cancelledOrders: number
+  completedTradeAmount: number
+  openWantedPosts: number
+  pendingSupportTickets: number
+}
+
+export interface DashboardData {
+  userCount: number
+  pendingProducts: number
+  pendingOrders: number
+  productCount: number
+  analytics: DashboardAnalytics
+}
+
+function normalizeStatusCount(raw: Record<string, unknown>): StatusCount {
+  return {
+    status: String(raw.status ?? raw.Status ?? ''),
+    count: Number(raw.count ?? raw.Count ?? 0),
+  }
+}
+
+function normalizeDailyTrend(raw: Record<string, unknown>): DailyTrend {
+  return {
+    date: String(raw.date ?? raw.Date ?? ''),
+    orderCount: Number(raw.orderCount ?? raw.OrderCount ?? 0),
+    tradeAmount: Number(raw.tradeAmount ?? raw.TradeAmount ?? 0),
+  }
+}
+
+function normalizeAnalytics(raw: Record<string, unknown>): DashboardAnalytics {
+  const list = (key: string, alt: string) =>
+    ((raw[key] ?? raw[alt] ?? []) as Record<string, unknown>[]).map(normalizeStatusCount)
+  return {
+    ordersByStatus: list('ordersByStatus', 'OrdersByStatus'),
+    productsByStatus: list('productsByStatus', 'ProductsByStatus'),
+    supportTicketsByStatus: list('supportTicketsByStatus', 'SupportTicketsByStatus'),
+    wantedPostsByStatus: list('wantedPostsByStatus', 'WantedPostsByStatus'),
+    ordersLast7Days: ((raw.ordersLast7Days ?? raw.OrdersLast7Days ?? []) as Record<string, unknown>[]).map(
+      normalizeDailyTrend,
+    ),
+    completedOrders: Number(raw.completedOrders ?? raw.CompletedOrders ?? 0),
+    cancelledOrders: Number(raw.cancelledOrders ?? raw.CancelledOrders ?? 0),
+    completedTradeAmount: Number(raw.completedTradeAmount ?? raw.CompletedTradeAmount ?? 0),
+    openWantedPosts: Number(raw.openWantedPosts ?? raw.OpenWantedPosts ?? 0),
+    pendingSupportTickets: Number(raw.pendingSupportTickets ?? raw.PendingSupportTickets ?? 0),
+  }
+}
+
+export async function getDashboard(): Promise<DashboardData> {
+  const res = await http.get('/admin/dashboard')
+  const d = res.data as Record<string, unknown>
+  return {
+    userCount: Number(d.userCount ?? d.UserCount ?? 0),
+    pendingProducts: Number(d.pendingProducts ?? d.PendingProducts ?? 0),
+    pendingOrders: Number(d.pendingOrders ?? d.PendingOrders ?? 0),
+    productCount: Number(d.productCount ?? d.ProductCount ?? 0),
+    analytics: normalizeAnalytics((d.analytics ?? d.Analytics ?? {}) as Record<string, unknown>),
+  }
+}
+
 export interface CategoryItem {
   categoryId: number
   name: string
@@ -40,11 +118,6 @@ export interface UserItem {
   isActive: boolean
   creditScore: number
   createdAt: string
-}
-
-export async function getDashboard() {
-  const res = await http.get('/admin/dashboard')
-  return res.data
 }
 
 export async function listCategories() {

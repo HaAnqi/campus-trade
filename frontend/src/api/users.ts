@@ -13,6 +13,9 @@ export interface UserProfile {
   createdAt: string
   updatedAt?: string
   avatar?: string
+  onSaleCount?: number
+  completedBuyCount?: number
+  completedSellCount?: number
 }
 
 export interface UserBrief {
@@ -36,9 +39,12 @@ function normalizeProfile(raw: Record<string, unknown>): UserProfile {
     phone: (raw.phone ?? raw.Phone) as string | undefined,
     realName: (raw.realName ?? raw.RealName) as string | undefined,
     role: String(raw.role ?? raw.Role ?? ''),
-    creditScore: Number(raw.creditScore ?? raw.CreditScore ?? 5),
+    creditScore: Number(raw.creditScore ?? raw.CreditScore ?? 100),
     createdAt: String(raw.createdAt ?? raw.CreatedAt ?? ''),
     avatar: (raw.avatar ?? raw.Avatar) as string | undefined,
+    onSaleCount: Number(raw.onSaleCount ?? raw.OnSaleCount ?? 0),
+    completedBuyCount: Number(raw.completedBuyCount ?? raw.CompletedBuyCount ?? 0),
+    completedSellCount: Number(raw.completedSellCount ?? raw.CompletedSellCount ?? 0),
   }
 }
 
@@ -55,6 +61,20 @@ export async function updateMyProfile(payload: {
 }): Promise<UserProfile> {
   const res = await http.put('/users/me', payload)
   return normalizeProfile(res.data as Record<string, unknown>)
+}
+
+export async function pingActive() {
+  await http.post('/users/active')
+}
+
+export async function getUserPresence(userId: number) {
+  const res = await http.get(`/users/${userId}/presence`)
+  const raw = res.data as Record<string, unknown>
+  return {
+    userId: Number(raw.userId ?? raw.UserId),
+    isOnline: Boolean(raw.isOnline ?? raw.IsOnline),
+    lastActiveAt: (raw.lastActiveAt ?? raw.LastActiveAt) as string | undefined,
+  }
 }
 
 export async function getUserBrief(userId: number): Promise<UserBrief> {

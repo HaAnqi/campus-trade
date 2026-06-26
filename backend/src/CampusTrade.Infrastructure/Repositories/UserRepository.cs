@@ -46,6 +46,13 @@ public class UserRepository(AppDbContext db) : IUserRepository
                 .SetProperty(u => u.UpdatedAt, DateTime.UtcNow), ct);
     }
 
+    public Task TouchLastActiveAsync(int userId, CancellationToken ct = default) =>
+        db.Users
+            .Where(u => u.UserId == userId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.LastActiveAt, DateTime.UtcNow)
+                .SetProperty(u => u.UpdatedAt, DateTime.UtcNow), ct);
+
     public async Task DeleteAsync(int id, CancellationToken ct = default)
     {
         var user = await db.Users.FindAsync(id, ct);

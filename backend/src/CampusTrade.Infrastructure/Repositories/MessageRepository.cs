@@ -1,4 +1,5 @@
 using CampusTrade.Application.Abstractions;
+using CampusTrade.Application.Common;
 using CampusTrade.Domain.Entities;
 using CampusTrade.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -91,7 +92,7 @@ public class MessageRepository(AppDbContext db) : IMessageRepository
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<List<(int UserId, string Username, string? Avatar, string LastMessage, DateTime LastTime, int UnreadCount)>> GetConversationsAsync(int userId, CancellationToken ct = default)
+    public async Task<List<(int UserId, string Username, string? Avatar, string LastMessage, DateTime LastTime, int UnreadCount, bool IsOnline)>> GetConversationsAsync(int userId, CancellationToken ct = default)
     {
         var conversations = await db.Messages
             .Where(m => m.SenderId == userId || m.ReceiverId == userId)
@@ -119,7 +120,8 @@ public class MessageRepository(AppDbContext db) : IMessageRepository
                 Avatar: user?.Avatar,
                 LastMessage: c.LastMessage,
                 LastTime: c.LastTime,
-                UnreadCount: c.UnreadCount
+                UnreadCount: c.UnreadCount,
+                IsOnline: UserPresence.IsOnline(user?.LastActiveAt)
             );
         }).ToList();
     }

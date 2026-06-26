@@ -22,6 +22,7 @@ export type AuthUser = {
   username: string
   studentId: string
   role: string
+  avatar?: string | null
 }
 
 export type LoginResponse = {

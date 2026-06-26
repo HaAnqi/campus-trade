@@ -38,6 +38,10 @@ export interface OrderDetail {
   updatedAt?: string
   buyerCompleteConfirmed?: boolean
   sellerCompleteConfirmed?: boolean
+  hasReviewed?: boolean
+  contactQq?: string
+  contactWeChat?: string
+  contactPhone?: string
 }
 
 export interface CreateOrderPayload {
@@ -47,6 +51,9 @@ export interface CreateOrderPayload {
   tradeTime?: string
   remark?: string
   paymentMethod?: string
+  contactQq?: string
+  contactWeChat?: string
+  contactPhone?: string
 }
 
 function normalizeOrderDetail(raw: Record<string, unknown>): OrderDetail {
@@ -74,6 +81,10 @@ function normalizeOrderDetail(raw: Record<string, unknown>): OrderDetail {
     updatedAt: String(raw.updatedAt ?? raw.UpdatedAt ?? raw.createdAt ?? raw.CreatedAt ?? ''),
     buyerCompleteConfirmed: Boolean(raw.buyerCompleteConfirmed ?? raw.BuyerCompleteConfirmed),
     sellerCompleteConfirmed: Boolean(raw.sellerCompleteConfirmed ?? raw.SellerCompleteConfirmed),
+    hasReviewed: Boolean(raw.hasReviewed ?? raw.HasReviewed),
+    contactQq: (raw.contactQq ?? raw.ContactQq) as string | undefined,
+    contactWeChat: (raw.contactWeChat ?? raw.ContactWeChat) as string | undefined,
+    contactPhone: (raw.contactPhone ?? raw.ContactPhone) as string | undefined,
   }
 }
 

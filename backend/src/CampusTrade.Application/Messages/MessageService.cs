@@ -41,7 +41,8 @@ public class MessageService(IMessageRepository messages)
             Avatar = c.Avatar,
             LastMessage = c.LastMessage,
             LastTime = c.LastTime,
-            UnreadCount = c.UnreadCount
+            UnreadCount = c.UnreadCount,
+            IsOnline = c.IsOnline,
         }).OrderByDescending(c => c.LastTime).ToList();
     }
 
@@ -93,6 +94,7 @@ public class ConversationDto
     public string LastMessage { get; set; } = string.Empty;
     public DateTime LastTime { get; set; }
     public int UnreadCount { get; set; }
+    public bool IsOnline { get; set; }
 }
 
 public class TradeNotificationDto

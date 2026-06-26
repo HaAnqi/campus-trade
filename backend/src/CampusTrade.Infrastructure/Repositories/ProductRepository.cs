@@ -31,6 +31,8 @@ public class ProductRepository(AppDbContext db) : IProductRepository
             q = q.Where(p => p.Price <= query.MaxPrice.Value);
         if (!string.IsNullOrWhiteSpace(query.Condition))
             q = q.Where(p => p.Condition == query.Condition);
+        if (!string.IsNullOrWhiteSpace(query.Campus))
+            q = q.Where(p => p.Campus == query.Campus);
 
         var list = await q.ToListAsync(ct);
         IEnumerable<Product> sorted = query.Sort switch
@@ -68,6 +70,11 @@ public class ProductRepository(AppDbContext db) : IProductRepository
         db.Products.CountAsync(p => p.Status == DomainConstants.ProductStatus.PendingReview, ct);
 
     public Task<int> CountProductsAsync(CancellationToken ct = default) => db.Products.CountAsync(ct);
+
+    public Task<int> CountOnSaleBySellerAsync(int sellerId, CancellationToken ct = default) =>
+        db.Products.CountAsync(
+            p => p.UserId == sellerId && p.Status == DomainConstants.ProductStatus.OnShelf,
+            ct);
 
     public async Task<IReadOnlyList<Product>> ListBySellerAsync(int sellerId, CancellationToken ct = default) =>
         await db.Products.AsNoTracking()

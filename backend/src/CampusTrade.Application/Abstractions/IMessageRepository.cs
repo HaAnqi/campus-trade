@@ -12,5 +12,5 @@ public interface IMessageRepository
     Task<List<Message>> GetTradeNotificationsAsync(int userId, int limit = 30, CancellationToken ct = default);
     Task<int> GetTradeUnreadCountAsync(int userId, CancellationToken ct = default);
     Task MarkTradeNotificationsReadAsync(int userId, CancellationToken ct = default);
-    Task<List<(int UserId, string Username, string? Avatar, string LastMessage, DateTime LastTime, int UnreadCount)>> GetConversationsAsync(int userId, CancellationToken ct = default);
+    Task<List<(int UserId, string Username, string? Avatar, string LastMessage, DateTime LastTime, int UnreadCount, bool IsOnline)>> GetConversationsAsync(int userId, CancellationToken ct = default);
 }

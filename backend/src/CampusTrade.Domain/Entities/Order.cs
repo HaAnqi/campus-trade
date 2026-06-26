@@ -15,6 +15,9 @@ public class Order
     public string TradeLocation { get; set; } = string.Empty;
     public DateTime? TradeTime { get; set; }
     public string? Remark { get; set; }
+    public string? ContactQq { get; set; }
+    public string? ContactWeChat { get; set; }
+    public string? ContactPhone { get; set; }
     public bool BuyerHidden { get; set; }
     public bool SellerHidden { get; set; }
     public bool BuyerCompleteConfirmed { get; set; }

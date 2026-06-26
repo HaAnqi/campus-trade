@@ -1,4 +1,5 @@
 using CampusTrade.Application.Catalog;
+using CampusTrade.Application.Trade;
 using CampusTrade.Api.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +8,7 @@ namespace CampusTrade.Api.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-public class ProductsController(ProductService products) : ControllerBase
+public class ProductsController(ProductService products, ReviewService reviews) : ControllerBase
 {
     [HttpGet]
     [AllowAnonymous]
@@ -17,6 +18,10 @@ public class ProductsController(ProductService products) : ControllerBase
         [FromQuery] string sort = "hot",
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 12,
+        [FromQuery] decimal? minPrice = null,
+        [FromQuery] decimal? maxPrice = null,
+        [FromQuery] string? condition = null,
+        [FromQuery] string? campus = null,
         CancellationToken ct = default)
     {
         var result = await products.ListAsync(
@@ -27,6 +32,10 @@ public class ProductsController(ProductService products) : ControllerBase
                 Sort = sort,
                 Page = page,
                 PageSize = pageSize,
+                MinPrice = minPrice,
+                MaxPrice = maxPrice,
+                Condition = condition,
+                Campus = campus,
             },
             ct);
         return Ok(new { items = result.Items, total = result.Total });
@@ -38,6 +47,14 @@ public class ProductsController(ProductService products) : ControllerBase
     {
         var dto = await products.GetDetailAsync(id, ct);
         return dto == null ? NotFound(new { message = "商品不存在" }) : Ok(dto);
+    }
+
+    [HttpGet("{id:int}/reviews")]
+    [AllowAnonymous]
+    public async Task<IActionResult> ProductReviews(int id, CancellationToken ct)
+    {
+        var list = await reviews.GetByProductAsync(id, ct);
+        return Ok(list);
     }
 
     [HttpPost]

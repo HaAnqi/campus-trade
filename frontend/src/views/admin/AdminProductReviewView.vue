@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Clock, Refresh } from '@element-plus/icons-vue'
 import { http } from '@/api/http'
+import { formatApiDateTime } from '@/utils/date'
 
 interface ProductItem {
   productId: number
@@ -73,7 +74,7 @@ onMounted(loadProducts)
 <template>
   <div class="ct-page">
     <el-card shadow="never">
-      <div class="card-header">
+      <div class="card-header admin-page-header">
         <h2 class="title">商品审核</h2>
         <div class="header-actions">
           <el-select 
@@ -123,7 +124,11 @@ onMounted(loadProducts)
         </el-table-column>
         <el-table-column prop="condition" label="新旧程度" width="120" />
         <el-table-column prop="sellerName" label="卖家" width="120" />
-        <el-table-column prop="createdAt" label="发布时间" width="160" />
+        <el-table-column label="发布时间" width="160">
+          <template #default="scope">
+            {{ formatApiDateTime(scope.row.createdAt) }}
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="160">
           <template #default="scope">
             <el-button 
