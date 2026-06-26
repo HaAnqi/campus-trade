@@ -22,6 +22,10 @@ const products = ref<ProductItem[]>([])
 const loading = ref(false)
 const statusFilter = ref('pending')
 
+function errorMessage(err: unknown, fallback: string) {
+  return err instanceof Error ? err.message : fallback
+}
+
 const statusOptions = [
   { label: '待审核', value: 'pending' },
   { label: '已通过', value: 'approved' },
@@ -37,8 +41,8 @@ async function loadProducts() {
       : `/admin/products?status=${statusFilter.value}`
     const res = await http.get(url)
     products.value = res.data
-  } catch (err: any) {
-    ElMessage.error(err.message || '加载失败')
+  } catch (err: unknown) {
+    ElMessage.error(errorMessage(err, '加载失败'))
   } finally {
     loading.value = false
   }
@@ -49,8 +53,8 @@ async function handleReview(productId: number, approve: boolean) {
     await http.post(`/admin/products/${productId}/review`, { approve })
     ElMessage.success(approve ? '审核通过' : '审核拒绝')
     products.value = products.value.filter(p => p.productId !== productId)
-  } catch (err: any) {
-    ElMessage.error(err.message || '操作失败')
+  } catch (err: unknown) {
+    ElMessage.error(errorMessage(err, '操作失败'))
   }
 }
 
@@ -63,8 +67,8 @@ async function approveAll() {
     await http.post('/admin/products/approve-all')
     ElMessage.success('全部审核通过')
     products.value = []
-  } catch (err: any) {
-    ElMessage.error(err.message || '操作失败')
+  } catch (err: unknown) {
+    ElMessage.error(errorMessage(err, '操作失败'))
   }
 }
 

@@ -46,18 +46,21 @@ public class ProductService(
             .Select(u => u.Trim())
             .ToList();
 
+        AiReviewResult? aiResult = null;
         if (imageList.Count > 0)
         {
-            await aiReview.ReviewProductAsync(
+            aiResult = await aiReview.ReviewProductAsync(
                 req.Title.Trim(),
                 req.Description.Trim(),
                 imageList);
         }
+        else if (!string.IsNullOrWhiteSpace(req.Description))
+        {
+            aiResult = await aiReview.AnalyzeTextAsync(req.Description.Trim());
+        }
 
         var autoApprove = await reviewSettings.GetAutoApproveAsync(ct);
-        var status = autoApprove
-            ? DomainConstants.ProductStatus.OnShelf
-            : DomainConstants.ProductStatus.PendingReview;
+        var status = ResolveListingStatus(autoApprove, aiResult);
 
         var product = new Product
         {
@@ -180,9 +183,7 @@ public class ProductService(
         if (p.Status == DomainConstants.ProductStatus.OffShelf)
         {
             var autoApprove = await reviewSettings.GetAutoApproveAsync(ct);
-            p.Status = autoApprove
-                ? DomainConstants.ProductStatus.OnShelf
-                : DomainConstants.ProductStatus.PendingReview;
+            p.Status = ResolveListingStatus(autoApprove, aiResult: null);
         }
 
         p.UpdatedAt = DateTime.UtcNow;
@@ -268,4 +269,14 @@ public class ProductService(
 
     private static string? NormalizeTradeLocation(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    /// <summary>自动审核开启且 AI 通过（或无 AI 结果）时上架，否则待审核。</summary>
+    private static string ResolveListingStatus(bool autoApprove, AiReviewResult? aiResult)
+    {
+        if (!autoApprove)
+            return DomainConstants.ProductStatus.PendingReview;
+        if (aiResult != null && !aiResult.Approved)
+            return DomainConstants.ProductStatus.PendingReview;
+        return DomainConstants.ProductStatus.OnShelf;
+    }
 }

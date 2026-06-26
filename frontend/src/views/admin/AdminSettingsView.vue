@@ -14,6 +14,10 @@ const settings = ref<ReviewSettings>({
 })
 const loading = ref(false)
 
+function errorMessage(err: unknown, fallback: string) {
+  return err instanceof Error ? err.message : fallback
+}
+
 async function loadSettings() {
   loading.value = true
   try {
@@ -22,8 +26,8 @@ async function loadSettings() {
     settings.value = {
       autoApprove: Boolean(data.autoApprove ?? data.AutoApprove ?? false),
     }
-  } catch (err: any) {
-    ElMessage.error(err.message || '加载设置失败')
+  } catch (err: unknown) {
+    ElMessage.error(errorMessage(err, '加载设置失败'))
   } finally {
     loading.value = false
   }
@@ -34,8 +38,8 @@ async function saveSettings() {
   try {
     await http.put('/admin/settings/review', settings.value)
     ElMessage.success('设置已保存')
-  } catch (err: any) {
-    ElMessage.error(err.message || '保存失败')
+  } catch (err: unknown) {
+    ElMessage.error(errorMessage(err, '保存失败'))
   } finally {
     loading.value = false
   }

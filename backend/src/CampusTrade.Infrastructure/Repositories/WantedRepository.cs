@@ -32,6 +32,18 @@ public class WantedRepository(AppDbContext db) : IWantedRepository
             .Include(q => q.Seller)
             .FirstOrDefaultAsync(q => q.QuoteId == quoteId, ct);
 
+    public Task<int> MarkFulfilledIfOpenAsync(int wantedPostId, DateTime updatedAt, CancellationToken ct = default) =>
+        db.Database.ExecuteSqlRawAsync(
+            """
+            UPDATE WantedPosts
+            SET Status = {0}, UpdatedAt = {1}
+            WHERE WantedPostId = {2} AND Status = {3}
+            """,
+            DomainConstants.WantedPostStatus.Fulfilled,
+            updatedAt,
+            wantedPostId,
+            DomainConstants.WantedPostStatus.Open);
+
     public async Task<IReadOnlyList<WantedPost>> ListOpenAsync(string? campus, CancellationToken ct = default)
     {
         var q = db.WantedPosts.AsNoTracking()

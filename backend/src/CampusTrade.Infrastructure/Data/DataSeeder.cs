@@ -83,14 +83,14 @@ public static class DataSeeder
                     SettingKey nvarchar(64) NOT NULL PRIMARY KEY,
                     SettingValue nvarchar(256) NOT NULL
                 );
-                INSERT INTO AppSettings (SettingKey, SettingValue) VALUES ('ProductAutoApprove', 'false');
+                INSERT INTO AppSettings (SettingKey, SettingValue) VALUES ('ProductAutoApprove', 'true');
             END
             """;
         await db.Database.ExecuteSqlRawAsync(createSql, ct);
 
         const string seedSql = """
             IF NOT EXISTS (SELECT 1 FROM AppSettings WHERE SettingKey = 'ProductAutoApprove')
-                INSERT INTO AppSettings (SettingKey, SettingValue) VALUES ('ProductAutoApprove', 'false');
+                INSERT INTO AppSettings (SettingKey, SettingValue) VALUES ('ProductAutoApprove', 'true');
             """;
         await db.Database.ExecuteSqlRawAsync(seedSql, ct);
         logger.LogInformation("已检查系统设置表");

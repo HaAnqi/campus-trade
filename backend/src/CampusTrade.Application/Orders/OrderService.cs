@@ -338,6 +338,9 @@ public class OrderService(
         var buyer = o.Buyer ?? await users.GetByIdAsync(o.BuyerId, ct);
         var seller = o.Seller ?? await users.GetByIdAsync(o.SellerId, ct);
         var hasReviewed = await unitOfWork.Reviews.ExistsAsync(o.OrderId, userId, ct);
+        var isSeller = o.SellerId == userId;
+        var showBuyerContact = isSeller
+            && o.Status is DomainConstants.OrderStatus.PendingConfirm or DomainConstants.OrderStatus.InProgress;
         return new OrderDetailDto
         {
             OrderId = o.OrderId,
@@ -364,9 +367,9 @@ public class OrderService(
             CreatedAt = o.CreatedAt,
             UpdatedAt = o.UpdatedAt,
             HasReviewed = hasReviewed,
-            ContactQq = o.ContactQq,
-            ContactWeChat = o.ContactWeChat,
-            ContactPhone = o.ContactPhone,
+            ContactQq = showBuyerContact ? o.ContactQq : null,
+            ContactWeChat = showBuyerContact ? o.ContactWeChat : null,
+            ContactPhone = showBuyerContact ? o.ContactPhone : null,
         };
     }
 

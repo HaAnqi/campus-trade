@@ -3,6 +3,7 @@ using CampusTrade.Application.Common;
 using CampusTrade.Domain;
 using CampusTrade.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace CampusTrade.Infrastructure.Data;
 
@@ -22,6 +23,21 @@ public class UnitOfWork(AppDbContext db) : IUnitOfWork
         {
             throw new AppException("数据已被他人修改或库存并发冲突，请刷新后重试", 409);
         }
+    }
+
+    public async Task<IUnitOfWorkTransaction> BeginTransactionAsync(CancellationToken ct = default)
+    {
+        var tx = await db.Database.BeginTransactionAsync(ct);
+        return new EfUnitOfWorkTransaction(tx);
+    }
+
+    private sealed class EfUnitOfWorkTransaction(IDbContextTransaction tx) : IUnitOfWorkTransaction
+    {
+        public Task CommitAsync(CancellationToken ct = default) => tx.CommitAsync(ct);
+
+        public Task RollbackAsync(CancellationToken ct = default) => tx.RollbackAsync(ct);
+
+        public ValueTask DisposeAsync() => tx.DisposeAsync();
     }
 }
 

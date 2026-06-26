@@ -126,48 +126,63 @@ public class WantedService(
         if (post.Status != DomainConstants.WantedPostStatus.Open)
             throw new AppException("求购已关闭");
 
-        var product = await ResolveProductForQuoteAsync(quote, post, ct);
-        if (product.Status != DomainConstants.ProductStatus.OnShelf || product.Quantity < 1)
-            throw new AppException("商品已不可购买");
-
-        product.Quantity -= 1;
-        if (product.Quantity == 0)
-            product.Status = DomainConstants.ProductStatus.SoldOut;
-        product.UpdatedAt = DateTime.UtcNow;
-
-        var order = new Order
+        await using var transaction = await unitOfWork.BeginTransactionAsync(ct);
+        Order order;
+        try
         {
-            BuyerId = buyerId,
-            SellerId = quote.SellerId,
-            ProductId = product.ProductId,
-            Quantity = 1,
-            Price = quote.Price,
-            TotalAmount = quote.Price,
-            PaymentMethod = DomainConstants.PaymentMethod.Offline,
-            PaymentStatus = DomainConstants.PaymentStatus.Unpaid,
-            Status = DomainConstants.OrderStatus.PendingConfirm,
-            TradeLocation = req.TradeLocation.Trim(),
-            TradeTime = req.TradeTime,
-            Remark = $"来自求购 #{post.WantedPostId}",
-            ContactQq = NormalizeContact(req.ContactQq),
-            ContactWeChat = NormalizeContact(req.ContactWeChat),
-            ContactPhone = NormalizeContact(req.ContactPhone),
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow,
-        };
-        orders.Add(order);
+            var now = DateTime.UtcNow;
+            var claimed = await wanted.MarkFulfilledIfOpenAsync(post.WantedPostId, now, ct);
+            if (claimed == 0)
+                throw new AppException("求购已关闭或已被其他应标成交");
 
-        quote.Status = DomainConstants.WantedQuoteStatus.Accepted;
-        post.Status = DomainConstants.WantedPostStatus.Fulfilled;
-        post.UpdatedAt = DateTime.UtcNow;
+            post.Status = DomainConstants.WantedPostStatus.Fulfilled;
+            post.UpdatedAt = now;
 
-        foreach (var other in post.Quotes.Where(q => q.QuoteId != quote.QuoteId && q.Status == DomainConstants.WantedQuoteStatus.Pending))
-            other.Status = DomainConstants.WantedQuoteStatus.Rejected;
+            var product = await ResolveProductForQuoteAsync(quote, post, ct);
+            if (product.Status != DomainConstants.ProductStatus.OnShelf || product.Quantity < 1)
+                throw new AppException("商品已不可购买");
 
-        await unitOfWork.SaveChangesAsync(ct);
+            product.Quantity -= 1;
+            if (product.Quantity == 0)
+                product.Status = DomainConstants.ProductStatus.SoldOut;
+            product.UpdatedAt = now;
 
-        quote.OrderId = order.OrderId;
-        await unitOfWork.SaveChangesAsync(ct);
+            order = new Order
+            {
+                BuyerId = buyerId,
+                SellerId = quote.SellerId,
+                Product = product,
+                Quantity = 1,
+                Price = quote.Price,
+                TotalAmount = quote.Price,
+                PaymentMethod = DomainConstants.PaymentMethod.Offline,
+                PaymentStatus = DomainConstants.PaymentStatus.Unpaid,
+                Status = DomainConstants.OrderStatus.PendingConfirm,
+                TradeLocation = req.TradeLocation.Trim(),
+                TradeTime = req.TradeTime,
+                Remark = $"来自求购 #{post.WantedPostId}",
+                ContactQq = NormalizeContact(req.ContactQq),
+                ContactWeChat = NormalizeContact(req.ContactWeChat),
+                ContactPhone = NormalizeContact(req.ContactPhone),
+                CreatedAt = now,
+                UpdatedAt = now,
+            };
+            orders.Add(order);
+
+            quote.Status = DomainConstants.WantedQuoteStatus.Accepted;
+            quote.Order = order;
+
+            foreach (var other in post.Quotes.Where(q => q.QuoteId != quote.QuoteId && q.Status == DomainConstants.WantedQuoteStatus.Pending))
+                other.Status = DomainConstants.WantedQuoteStatus.Rejected;
+
+            await unitOfWork.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch
+        {
+            await transaction.RollbackAsync(ct);
+            throw;
+        }
 
         await messages.SendMessageAsync(
             buyerId,
@@ -220,8 +235,7 @@ public class WantedService(
             UpdatedAt = DateTime.UtcNow,
         };
         products.Add(listing);
-        await unitOfWork.SaveChangesAsync(ct);
-        quote.ProductId = listing.ProductId;
+        quote.Product = listing;
         return listing;
     }
 
