@@ -2,28 +2,14 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { MapLocation, Clock, Check, Phone, User } from '@element-plus/icons-vue'
-import { getOrderDetail } from '@/api/orders'
+import { getOrderDetail, type OrderDetail } from '@/api/orders'
 import { getAddresses } from '@/api/addresses'
 import type { AddressItem } from '@/api/addresses'
 
 const route = useRoute()
 const orderId = computed(() => Number(route.params.id))
 
-interface Order {
-  orderId: number
-  productId: number
-  productName: string
-  productPrice: number
-  quantity: number
-  status: string
-  buyerId: number
-  buyerName: string
-  sellerId: number
-  sellerName: string
-  createdAt: string
-}
-
-const order = ref<Order | null>(null)
+const order = ref<OrderDetail | null>(null)
 const addresses = ref<AddressItem[]>([])
 const buyerAddress = ref<AddressItem | null>(null)
 const sellerAddress = ref<AddressItem | null>(null)
@@ -100,11 +86,11 @@ onMounted(loadOrder)
           </div>
           <div class="info-row">
             <span class="label">商品名称</span>
-            <span class="value">{{ order.productName }}</span>
+            <span class="value">{{ order.productTitle }}</span>
           </div>
           <div class="info-row">
             <span class="label">商品价格</span>
-            <span class="value ct-price">¥{{ order.productPrice.toFixed(2) }}</span>
+            <span class="value ct-price">¥{{ order.price.toFixed(2) }}</span>
           </div>
           <div class="info-row">
             <span class="label">购买数量</span>

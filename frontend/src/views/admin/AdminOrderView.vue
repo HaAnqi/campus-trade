@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
 import { getAdminOrders, getOrderStatusLabel, type AdminOrderItem } from '@/api/orders'
 import { formatApiDateTime } from '@/utils/date'
-
-const router = useRouter()
 const orders = ref<AdminOrderItem[]>([])
 const loading = ref(false)
 const statusFilter = ref('')

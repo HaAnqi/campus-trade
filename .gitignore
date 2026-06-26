@@ -44,3 +44,9 @@ Desktop.ini
 # 云开发文件
 .codebuddy/
 functions/
+
+# 打包产物与临时工具
+*.zip
+HashGenerator/
+publish/
+campus-trade/

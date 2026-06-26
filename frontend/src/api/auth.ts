@@ -26,22 +26,21 @@ export async function login(body: LoginRequest): Promise<LoginResponse> {
     User?: AuthUser & { UserId?: number; Avatar?: string | null }
   }
   const token = data.token ?? data.Token ?? ''
-  const user = data.user ?? data.User
+  const rawUser = data.user ?? data.User
   if (token) {
     localStorage.setItem('access_token', token)
   }
-  if (user) {
-    const avatar = user.avatar ?? user.Avatar ?? null
-    localStorage.setItem(
-      'auth_user',
-      JSON.stringify({
-        userId: user.userId ?? user.UserId,
-        username: user.username,
-        studentId: user.studentId,
-        role: user.role,
-        avatar,
-      }),
-    )
+  let user: AuthUser | undefined
+  if (rawUser) {
+    const u = rawUser as AuthUser & { UserId?: number; Avatar?: string | null }
+    user = {
+      userId: u.userId ?? u.UserId ?? 0,
+      username: u.username,
+      studentId: u.studentId,
+      role: u.role,
+      avatar: u.avatar ?? u.Avatar ?? null,
+    }
+    localStorage.setItem('auth_user', JSON.stringify(user))
   }
   const { pingActive } = await import('@/api/users')
   void pingActive().catch(() => {})

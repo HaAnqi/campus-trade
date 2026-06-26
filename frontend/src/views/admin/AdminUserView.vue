@@ -7,12 +7,16 @@ import { formatApiDateTime } from '@/utils/date'
 const users = ref<UserItem[]>([])
 const loading = ref(false)
 const roleFilter = ref('')
-const activeFilter = ref<boolean | null>(null)
+const activeFilter = ref<'all' | 'active' | 'inactive'>('all')
 
 async function loadUsers() {
   loading.value = true
   try {
-    users.value = await listUsers(roleFilter.value || undefined, activeFilter.value ?? undefined)
+    const isActive =
+      activeFilter.value === 'all'
+        ? undefined
+        : activeFilter.value === 'active'
+    users.value = await listUsers(roleFilter.value || undefined, isActive)
   } catch (err) {
     console.error('加载用户失败', err)
   } finally {
@@ -59,9 +63,9 @@ onMounted(loadUsers)
           <el-option label="普通用户" value="User" />
         </el-select>
         <el-select v-model="activeFilter" placeholder="选择状态" @change="loadUsers">
-          <el-option label="全部" :value="null" />
-          <el-option label="启用" :value="true" />
-          <el-option label="禁用" :value="false" />
+          <el-option label="全部" value="all" />
+          <el-option label="启用" value="active" />
+          <el-option label="禁用" value="inactive" />
         </el-select>
       </div>
     </el-card>

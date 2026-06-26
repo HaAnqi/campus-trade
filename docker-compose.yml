@@ -26,6 +26,8 @@ services:
       - "5000:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      # 覆盖 Dockerfile 中云函数用的 9000 端口，与下方 ports 映射一致
+      ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__DefaultConnection: "Server=db;Database=CampusTradeDb;User Id=sa;Password=CampusTrade_Docker_1;TrustServerCertificate=True;MultipleActiveResultSets=true"
       # 公网部署请务必改成随机长字符串（至少 32 字符）
       Jwt__Key: "CampusTradeDockerCompose_ChangeMe_32chars_min!!"

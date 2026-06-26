@@ -89,7 +89,7 @@ onMounted(load)
       <el-table-column prop="title" label="标题" />
       <el-table-column prop="orderId" label="订单" width="80" />
       <el-table-column label="状态" width="90">
-        <template #default="{ row }">{{ ticketStatusLabels[row.status] }}</template>
+        <template #default="{ row }">{{ ticketStatusLabels[row.status as TicketStatus] }}</template>
       </el-table-column>
       <el-table-column label="提交时间" width="170">
         <template #default="{ row }">{{ formatApiDateTime(row.createdAt) }}</template>
